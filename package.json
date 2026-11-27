@@ -1,0 +1,24 @@
+{
+  "name": "hestia",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev --workspace=@hestia/api",
+    "build": "npm run build --workspace=@hestia/shared && npm run build --workspace=@hestia/api",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down",
+    "db:generate": "npm run db:generate --workspace=@hestia/api",
+    "db:migrate": "npm run db:migrate --workspace=@hestia/api",
+    "db:seed": "npm run db:seed --workspace=@hestia/api"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

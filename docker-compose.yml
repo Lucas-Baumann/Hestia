@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: hestia-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-hestia}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hestia}
+      POSTGRES_DB: ${POSTGRES_DB:-hestia}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - hestia_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hestia} -d ${POSTGRES_DB:-hestia}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  hestia_pgdata:
