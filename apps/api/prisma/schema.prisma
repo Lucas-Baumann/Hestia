@@ -1,0 +1,206 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum HouseholdRole {
+  OWNER
+  MEMBER
+}
+
+enum ExpenseStatus {
+  AWAITING_AMOUNT
+  PENDING
+  PAID
+}
+
+enum ReceiptSource {
+  NFCE_QR
+  MANUAL
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  memberships  HouseholdMember[]
+  paidExpenses Expense[]         @relation("PaidByUser")
+
+  @@map("users")
+}
+
+model Household {
+  id         String   @id @default(uuid()) @db.Uuid
+  name       String
+  inviteCode String   @unique @map("invite_code")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  members        HouseholdMember[]
+  categories     Category[]
+  recurringBills RecurringBill[]
+  expenses       Expense[]
+  stores         Store[]
+  products       Product[]
+  receipts       Receipt[]
+
+  @@map("households")
+}
+
+model HouseholdMember {
+  id          String        @id @default(uuid()) @db.Uuid
+  householdId String        @map("household_id") @db.Uuid
+  userId      String        @map("user_id") @db.Uuid
+  role        HouseholdRole @default(MEMBER)
+  joinedAt    DateTime      @default(now()) @map("joined_at")
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([householdId, userId])
+  @@index([userId])
+  @@map("household_members")
+}
+
+model Category {
+  id          String   @id @default(uuid()) @db.Uuid
+  householdId String   @map("household_id") @db.Uuid
+  name        String
+  color       String   @default("#DC2626")
+  icon        String   @default("tag")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  household      Household       @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  recurringBills RecurringBill[]
+  expenses       Expense[]
+
+  @@unique([householdId, name])
+  @@index([householdId])
+  @@map("categories")
+}
+
+model RecurringBill {
+  id               String   @id @default(uuid()) @db.Uuid
+  householdId      String   @map("household_id") @db.Uuid
+  categoryId       String   @map("category_id") @db.Uuid
+  name             String
+  dueDay           Int      @map("due_day")
+  isVariableAmount Boolean  @default(false) @map("is_variable_amount")
+  defaultAmount    Decimal? @map("default_amount") @db.Decimal(10, 2)
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  category  Category  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  expenses  Expense[]
+
+  @@index([householdId, active])
+  @@map("recurring_bills")
+}
+
+model Expense {
+  id              String        @id @default(uuid()) @db.Uuid
+  householdId     String        @map("household_id") @db.Uuid
+  categoryId      String        @map("category_id") @db.Uuid
+  recurringBillId String?       @map("recurring_bill_id") @db.Uuid
+  receiptId       String?       @unique @map("receipt_id") @db.Uuid
+  paidByUserId    String?       @map("paid_by_user_id") @db.Uuid
+  title           String
+  amount          Decimal?      @db.Decimal(10, 2)
+  dueDate         DateTime      @map("due_date")
+  referenceMonth  String?       @map("reference_month") @db.VarChar(7)
+  paidAt          DateTime?     @map("paid_at")
+  status          ExpenseStatus @default(PENDING)
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  household     Household      @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  category      Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  recurringBill RecurringBill? @relation(fields: [recurringBillId], references: [id], onDelete: SetNull)
+  receipt       Receipt?       @relation(fields: [receiptId], references: [id], onDelete: SetNull)
+  paidByUser    User?          @relation("PaidByUser", fields: [paidByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([householdId, recurringBillId, referenceMonth])
+  @@index([householdId, dueDate])
+  @@index([householdId, status])
+  @@map("expenses")
+}
+
+model Store {
+  id          String   @id @default(uuid()) @db.Uuid
+  householdId String   @map("household_id") @db.Uuid
+  name        String
+  cnpj        String?  @db.VarChar(20)
+  city        String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  receipts  Receipt[]
+
+  @@unique([householdId, cnpj])
+  @@index([householdId, name])
+  @@map("stores")
+}
+
+model Product {
+  id            String   @id @default(uuid()) @db.Uuid
+  householdId   String   @map("household_id") @db.Uuid
+  canonicalName String   @map("canonical_name")
+  normalizedKey String   @map("normalized_key")
+  unit          String?  @db.VarChar(20)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  household    Household     @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  receiptItems ReceiptItem[]
+
+  @@unique([householdId, normalizedKey])
+  @@index([householdId, canonicalName])
+  @@map("products")
+}
+
+model Receipt {
+  id          String        @id @default(uuid()) @db.Uuid
+  householdId String        @map("household_id") @db.Uuid
+  storeId     String        @map("store_id") @db.Uuid
+  purchasedAt DateTime      @map("purchased_at")
+  totalAmount Decimal       @map("total_amount") @db.Decimal(10, 2)
+  nfceUrl     String?       @map("nfce_url")
+  source      ReceiptSource @default(MANUAL)
+  createdAt   DateTime      @default(now()) @map("created_at")
+
+  household Household     @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  store     Store         @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  items     ReceiptItem[]
+  expense   Expense?
+
+  @@index([householdId, purchasedAt])
+  @@index([storeId])
+  @@map("receipts")
+}
+
+model ReceiptItem {
+  id         String  @id @default(uuid()) @db.Uuid
+  receiptId  String  @map("receipt_id") @db.Uuid
+  productId  String  @map("product_id") @db.Uuid
+  rawName    String  @map("raw_name")
+  quantity   Decimal @db.Decimal(10, 3)
+  unitPrice  Decimal @map("unit_price") @db.Decimal(10, 2)
+  totalPrice Decimal @map("total_price") @db.Decimal(10, 2)
+
+  receipt Receipt @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([receiptId])
+  @@index([productId])
+  @@map("receipt_items")
+}

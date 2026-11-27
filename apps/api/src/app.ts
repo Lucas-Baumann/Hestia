@@ -1,0 +1,73 @@
+import Fastify from 'fastify';
+import cors from '@fastify/cors';
+import jwt from '@fastify/jwt';
+import swagger from '@fastify/swagger';
+import swaggerUi from '@fastify/swagger-ui';
+import {
+  jsonSchemaTransform,
+  serializerCompiler,
+  validatorCompiler,
+  type ZodTypeProvider,
+} from 'fastify-type-provider-zod';
+import { env } from './config/env.js';
+import { errorHandler } from './lib/errors.js';
+
+export function buildApp() {
+  const app = Fastify({
+    logger: env.NODE_ENV === 'development',
+  }).withTypeProvider<ZodTypeProvider>();
+
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+  app.setErrorHandler(errorHandler);
+
+  app.register(cors, {
+    origin: env.CORS_ORIGIN === '*' ? true : env.CORS_ORIGIN.split(','),
+  });
+
+  app.register(jwt, {
+    secret: env.JWT_SECRET,
+    sign: {
+      expiresIn: '7d',
+    },
+  });
+
+  app.register(swagger, {
+    openapi: {
+      info: {
+        title: 'Hestia API',
+        description: 'API REST do Hestia — Gestão financeira doméstica, notas NFC-e e histórico de preços',
+        version: '0.1.0',
+      },
+      components: {
+        securitySchemes: {
+          bearerAuth: {
+            type: 'http',
+            scheme: 'bearer',
+            bearerFormat: 'JWT',
+          },
+        },
+      },
+    },
+    transform: jsonSchemaTransform,
+  });
+
+  app.register(swaggerUi, {
+    routePrefix: '/docs',
+  });
+
+  app.get('/health', {
+    schema: {
+      tags: ['Health'],
+      summary: 'Verifica o status da API',
+    },
+  }, async () => {
+    return {
+      status: 'ok',
+      service: 'hestia-api',
+      timestamp: new Date().toISOString(),
+    };
+  });
+
+  return app;
+}
