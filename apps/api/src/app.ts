@@ -16,6 +16,8 @@ import { householdRoutes } from './modules/households/households.routes.js';
 import { categoryRoutes } from './modules/categories/categories.routes.js';
 import { recurringBillRoutes } from './modules/recurring-bills/recurring-bills.routes.js';
 import { expenseRoutes } from './modules/expenses/expenses.routes.js';
+import { receiptRoutes } from './modules/receipts/receipts.routes.js';
+import { productRoutes } from './modules/products/products.routes.js';
 
 export function buildApp() {
   const app = Fastify({
@@ -79,6 +81,8 @@ export function buildApp() {
   app.register(categoryRoutes);
   app.register(recurringBillRoutes);
   app.register(expenseRoutes);
+  app.register(receiptRoutes);
+  app.register(productRoutes);
 
   return app;
 }
