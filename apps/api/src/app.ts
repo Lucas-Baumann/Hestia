@@ -11,6 +11,11 @@ import {
 } from 'fastify-type-provider-zod';
 import { env } from './config/env.js';
 import { errorHandler } from './lib/errors.js';
+import { authRoutes } from './modules/auth/auth.routes.js';
+import { householdRoutes } from './modules/households/households.routes.js';
+import { categoryRoutes } from './modules/categories/categories.routes.js';
+import { recurringBillRoutes } from './modules/recurring-bills/recurring-bills.routes.js';
+import { expenseRoutes } from './modules/expenses/expenses.routes.js';
 
 export function buildApp() {
   const app = Fastify({
@@ -68,6 +73,12 @@ export function buildApp() {
       timestamp: new Date().toISOString(),
     };
   });
+
+  app.register(authRoutes);
+  app.register(householdRoutes);
+  app.register(categoryRoutes);
+  app.register(recurringBillRoutes);
+  app.register(expenseRoutes);
 
   return app;
 }
