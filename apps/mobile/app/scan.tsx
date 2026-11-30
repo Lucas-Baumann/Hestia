@@ -455,7 +455,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  camera: { width: '100%', height: '100%' },
+  camera: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   viewfinder: {
     position: 'absolute',
     width: 200,

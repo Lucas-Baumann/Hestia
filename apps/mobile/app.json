@@ -35,9 +35,6 @@
           "cameraPermission": "Permita o acesso à câmera para escanear o QR Code da NFC-e."
         }
       ]
-    ],
-    "experiments": {
-      "typedRoutes": true
-    }
+    ]
   }
 }

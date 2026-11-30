@@ -29,8 +29,12 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: 'Início',
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? 'flame' : 'flame-outline'} size={size} color={color} />
+          tabBarIcon: ({ size, focused }) => (
+            <Ionicons
+              name={focused ? 'flame' : 'flame-outline'}
+              size={size}
+              color={focused ? colors.primary : colors.textSecondary}
+            />
           ),
         }}
       />
@@ -38,8 +42,12 @@ export default function TabsLayout() {
         name="bills"
         options={{
           title: 'Contas',
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? 'receipt' : 'receipt-outline'} size={size} color={color} />
+          tabBarIcon: ({ size, focused }) => (
+            <Ionicons
+              name={focused ? 'receipt' : 'receipt-outline'}
+              size={size}
+              color={focused ? colors.primary : colors.textSecondary}
+            />
           ),
         }}
       />
@@ -47,8 +55,12 @@ export default function TabsLayout() {
         name="receipts"
         options={{
           title: 'Compras',
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? 'cart' : 'cart-outline'} size={size} color={color} />
+          tabBarIcon: ({ size, focused }) => (
+            <Ionicons
+              name={focused ? 'cart' : 'cart-outline'}
+              size={size}
+              color={focused ? colors.primary : colors.textSecondary}
+            />
           ),
         }}
       />
@@ -56,8 +68,12 @@ export default function TabsLayout() {
         name="prices"
         options={{
           title: 'Preços',
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? 'trending-down' : 'trending-down-outline'} size={size} color={color} />
+          tabBarIcon: ({ size, focused }) => (
+            <Ionicons
+              name={focused ? 'trending-down' : 'trending-down-outline'}
+              size={size}
+              color={focused ? colors.primary : colors.textSecondary}
+            />
           ),
         }}
       />
