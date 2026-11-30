@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { checkPasswordRules } from '@hestia/shared';
 import { HestiaLogo } from '../../src/components/HestiaLogo';
 import { useAuth } from '../../src/contexts/AuthContext';
+import { useResponsiveLayout } from '../../src/hooks/useResponsiveLayout';
 import { api } from '../../src/lib/api';
 import { useTheme } from '../../src/theme/ThemeContext';
 
@@ -24,6 +25,7 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export default function RegisterScreen() {
   const { register } = useAuth();
   const { colors } = useTheme();
+  const { formContainer } = useResponsiveLayout();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -112,7 +114,7 @@ export default function RegisterScreen() {
         style={{ flex: 1 }}
       >
         <ScrollView
-          contentContainerStyle={styles.container}
+          contentContainerStyle={[styles.container, formContainer]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >

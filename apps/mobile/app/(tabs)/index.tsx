@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../src/contexts/AuthContext';
+import { useResponsiveLayout } from '../../src/hooks/useResponsiveLayout';
 import { api, type ExpenseDTO, type MonthlySummaryDTO } from '../../src/lib/api';
 import {
   formatBRL,
@@ -29,6 +30,7 @@ import { useTheme } from '../../src/theme/ThemeContext';
 export default function DashboardScreen() {
   const { activeHousehold, logout } = useAuth();
   const { colors, mode, toggleTheme } = useTheme();
+  const { isTablet, contentContainer, modalContainer } = useResponsiveLayout();
   const router = useRouter();
 
   const [month, setMonth] = useState(getCurrentMonth());
@@ -89,7 +91,7 @@ export default function DashboardScreen() {
   return (
     <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: colors.background }]}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, contentContainer]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -202,8 +204,16 @@ export default function DashboardScreen() {
           <Ionicons name="chevron-forward" size={20} color="#FFFFFF" />
         </Pressable>
 
-        {/* Spending by category */}
-        <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        {/* Responsive 2-column grid on tablets / landscape */}
+        <View style={isTablet ? styles.twoColGrid : styles.singleColGrid}>
+          {/* Spending by category */}
+          <View
+            style={[
+              styles.sectionCard,
+              isTablet && { flex: 1 },
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Gastos por Categoria</Text>
           {!summary || summary.byCategory.length === 0 ? (
             <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
@@ -232,8 +242,14 @@ export default function DashboardScreen() {
           )}
         </View>
 
-        {/* Upcoming bills */}
-        <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          {/* Upcoming bills */}
+          <View
+            style={[
+              styles.sectionCard,
+              isTablet && { flex: 1 },
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Próximas Contas</Text>
             <Pressable onPress={() => router.push('/(tabs)/bills')}>
@@ -284,13 +300,14 @@ export default function DashboardScreen() {
               </Pressable>
             ))
           )}
+          </View>
         </View>
       </ScrollView>
 
       {/* Quick modal for AWAITING_AMOUNT bill tapped from Dashboard */}
       <Modal visible={!!variableBill} transparent animationType="fade">
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={[styles.modalCard, modalContainer, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>
               Informar valor — {variableBill?.title}
             </Text>
@@ -403,6 +420,8 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 12,
   },
+  singleColGrid: { gap: 16 },
+  twoColGrid: { flexDirection: 'row', gap: 16, alignItems: 'flex-start' },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',

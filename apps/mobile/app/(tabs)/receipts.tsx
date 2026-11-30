@@ -14,10 +14,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { formatShortStoreName } from '@hestia/shared';
 import { api, type ReceiptListItemDTO } from '../../src/lib/api';
 import { formatBRL, formatDateBR } from '../../src/lib/format';
+import { useResponsiveLayout } from '../../src/hooks/useResponsiveLayout';
 import { useTheme } from '../../src/theme/ThemeContext';
 
 export default function ReceiptsScreen() {
   const { colors } = useTheme();
+  const { contentContainer } = useResponsiveLayout();
   const router = useRouter();
   const [receipts, setReceipts] = useState<ReceiptListItemDTO[]>([]);
   const [refreshing, setRefreshing] = useState(false);
@@ -42,7 +44,7 @@ export default function ReceiptsScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: colors.background }]}>
-      <View style={styles.header}>
+      <View style={[styles.header, contentContainer]}>
         <Text style={[styles.title, { color: colors.textPrimary }]}>Histórico de Compras</Text>
         <Pressable
           onPress={() => router.push('/scan')}
@@ -54,7 +56,7 @@ export default function ReceiptsScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, contentContainer]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={loadReceipts} tintColor={colors.primary} />
         }

@@ -15,10 +15,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { formatShortStoreName } from '@hestia/shared';
 import { api, type ProductPriceItemDTO } from '../../src/lib/api';
 import { formatBRL } from '../../src/lib/format';
+import { useResponsiveLayout } from '../../src/hooks/useResponsiveLayout';
 import { useTheme } from '../../src/theme/ThemeContext';
 
 export default function PricesScreen() {
   const { colors } = useTheme();
+  const { contentContainer } = useResponsiveLayout();
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [products, setProducts] = useState<ProductPriceItemDTO[]>([]);
@@ -44,7 +46,7 @@ export default function PricesScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: colors.background }]}>
-      <View style={styles.header}>
+      <View style={[styles.header, contentContainer]}>
         <Text style={[styles.title, { color: colors.textPrimary }]}>Preços & Mercados</Text>
         <View style={[styles.searchBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Ionicons name="search-outline" size={18} color={colors.textSecondary} />
@@ -64,7 +66,7 @@ export default function PricesScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, contentContainer]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

@@ -28,10 +28,12 @@ import {
   parseMoneyInput,
   shiftMonth,
 } from '../../src/lib/format';
+import { useResponsiveLayout } from '../../src/hooks/useResponsiveLayout';
 import { useTheme } from '../../src/theme/ThemeContext';
 
 export default function BillsScreen() {
   const { colors } = useTheme();
+  const { contentContainer, modalContainer } = useResponsiveLayout();
   const [month, setMonth] = useState(getCurrentMonth());
   const [tab, setTab] = useState<'expenses' | 'recurring'>('expenses');
   const [expenses, setExpenses] = useState<ExpenseDTO[]>([]);
@@ -279,7 +281,7 @@ export default function BillsScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: colors.background }]}>
-      <View style={styles.topSection}>
+      <View style={[styles.topSection, contentContainer]}>
         <Text style={[styles.screenTitle, { color: colors.textPrimary }]}>Contas & Gastos</Text>
 
         <View style={[styles.segment, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -317,7 +319,7 @@ export default function BillsScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, contentContainer]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={loadData} tintColor={colors.primary} />
         }
@@ -478,7 +480,7 @@ export default function BillsScreen() {
       {/* Modal: Fill variable expense (save only OR save & pay) */}
       <Modal visible={!!payingExpense} transparent animationType="fade">
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={[styles.modalCard, modalContainer, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>
               Valor da fatura — {payingExpense?.title}
             </Text>
@@ -529,7 +531,7 @@ export default function BillsScreen() {
       {/* Modal: Create / Edit expense or recurring bill */}
       <Modal visible={showCreateModal} transparent animationType="slide">
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={[styles.modalCard, modalContainer, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>
               {editingRecurring
                 ? 'Editar Conta Recorrente'

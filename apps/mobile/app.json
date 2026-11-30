@@ -3,7 +3,7 @@
     "name": "Hestia",
     "slug": "hestia",
     "version": "0.1.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "scheme": "hestia",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
@@ -11,7 +11,7 @@
       "backgroundColor": "#0B0D12"
     },
     "ios": {
-      "supportsTablet": false,
+      "supportsTablet": true,
       "bundleIdentifier": "com.hestia.app",
       "infoPlist": {
         "NSCameraUsageDescription": "O Hestia precisa da câmera para ler o QR Code das notas fiscais (NFC-e)."

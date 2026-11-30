@@ -13,11 +13,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { HestiaLogo } from '../src/components/HestiaLogo';
 import { useAuth } from '../src/contexts/AuthContext';
+import { useResponsiveLayout } from '../src/hooks/useResponsiveLayout';
 import { useTheme } from '../src/theme/ThemeContext';
 
 export default function OnboardingScreen() {
   const { user, createHousehold, joinHousehold, logout } = useAuth();
   const { colors } = useTheme();
+  const { formContainer } = useResponsiveLayout();
 
   const [mode, setMode] = useState<'create' | 'join'>('create');
   const [houseName, setHouseName] = useState('Nossa Casa');
@@ -56,7 +58,7 @@ export default function OnboardingScreen() {
         style={{ flex: 1 }}
       >
         <ScrollView
-          contentContainerStyle={styles.container}
+          contentContainerStyle={[styles.container, formContainer]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
