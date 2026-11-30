@@ -153,6 +153,8 @@ export interface ExpenseDTO {
   paidAt: string | null;
   status: ExpenseStatus;
   category: CategoryDTO;
+  createdByUser?: { id: string; name: string } | null;
+  paidByUser?: { id: string; name: string } | null;
 }
 
 export interface MonthlySummaryDTO {
@@ -192,6 +194,7 @@ export interface ReceiptListItemDTO {
   totalAmount: number;
   source: 'NFCE_QR' | 'MANUAL';
   itemsCount: number;
+  createdByUser?: { id: string; name: string } | null;
   store: {
     id: string;
     name: string;

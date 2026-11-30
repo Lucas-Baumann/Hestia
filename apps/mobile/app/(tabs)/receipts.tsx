@@ -86,6 +86,14 @@ export default function ReceiptsScreen() {
                   <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
                     {formatDateBR(receipt.purchasedAt)} · {receipt.itemsCount} ite{receipt.itemsCount === 1 ? 'm' : 'ns'}
                   </Text>
+                  {receipt.createdByUser ? (
+                    <Text style={{ color: colors.textSecondary, fontSize: 11 }}>
+                      Adicionado por{' '}
+                      <Text style={{ color: colors.textPrimary, fontWeight: '600' }}>
+                        {receipt.createdByUser.name}
+                      </Text>
+                    </Text>
+                  ) : null}
                 </View>
 
                 <View style={{ alignItems: 'flex-end', gap: 4 }}>

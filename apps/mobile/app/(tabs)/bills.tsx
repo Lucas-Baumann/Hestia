@@ -352,11 +352,27 @@ export default function BillsScreen() {
                   style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
                 >
                   <View style={styles.cardTop}>
-                    <View style={{ flex: 1 }}>
+                    <View style={{ flex: 1, gap: 2 }}>
                       <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>{exp.title}</Text>
                       <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
                         {exp.category.name} · Venc. {formatDateBR(exp.dueDate)}
                       </Text>
+                      {exp.createdByUser ? (
+                        <Text style={{ color: colors.textSecondary, fontSize: 11 }}>
+                          Adicionado por{' '}
+                          <Text style={{ color: colors.textPrimary, fontWeight: '600' }}>
+                            {exp.createdByUser.name}
+                          </Text>
+                        </Text>
+                      ) : null}
+                      {exp.status === 'PAID' && exp.paidByUser ? (
+                        <Text style={{ color: colors.textSecondary, fontSize: 11 }}>
+                          Pago por{' '}
+                          <Text style={{ color: colors.priceDown, fontWeight: '600' }}>
+                            {exp.paidByUser.name}
+                          </Text>
+                        </Text>
+                      ) : null}
                     </View>
                     <View style={[styles.pill, { backgroundColor: `${statusColor}22` }]}>
                       <Text style={{ color: statusColor, fontSize: 11, fontWeight: '700' }}>
