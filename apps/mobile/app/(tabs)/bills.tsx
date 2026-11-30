@@ -46,6 +46,7 @@ export default function BillsScreen() {
   // Create / Edit modal
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingRecurring, setEditingRecurring] = useState<RecurringBillDTO | null>(null);
+  const [editingExpense, setEditingExpense] = useState<ExpenseDTO | null>(null);
   const [title, setTitle] = useState('');
   const [amountText, setAmountText] = useState('');
   const [dueDayText, setDueDayText] = useState('');
@@ -81,6 +82,7 @@ export default function BillsScreen() {
 
   function resetForm() {
     setEditingRecurring(null);
+    setEditingExpense(null);
     setTitle('');
     setAmountText('');
     setDueDayText('');
@@ -96,6 +98,7 @@ export default function BillsScreen() {
   }
 
   function openEditRecurring(bill: RecurringBillDTO) {
+    setEditingExpense(null);
     setEditingRecurring(bill);
     setTitle(bill.name);
     setDueDayText(String(bill.dueDay));
@@ -104,6 +107,18 @@ export default function BillsScreen() {
       bill.defaultAmount ? Number(bill.defaultAmount).toFixed(2).replace('.', ',') : '',
     );
     setSelectedCategoryId(bill.categoryId);
+    setShowCreateModal(true);
+  }
+
+  function openEditExpense(expense: ExpenseDTO) {
+    setEditingRecurring(null);
+    setEditingExpense(expense);
+    setTitle(expense.title);
+    const dueDay = new Date(expense.dueDate).getUTCDate();
+    setDueDayText(String(dueDay));
+    setIsVariable(false);
+    setAmountText(expense.amount ? Number(expense.amount).toFixed(2).replace('.', ',') : '');
+    setSelectedCategoryId(expense.categoryId);
     setShowCreateModal(true);
   }
 
@@ -234,12 +249,21 @@ export default function BillsScreen() {
         const clampedDay = Math.min(parsedDay, lastDay);
         const dueDate = new Date(Date.UTC(year, monthIdx, clampedDay, 12, 0, 0));
 
-        await api.createExpense({
-          categoryId: selectedCategoryId,
-          title: title.trim(),
-          amount,
-          dueDate,
-        });
+        if (editingExpense) {
+          await api.updateExpense(editingExpense.id, {
+            categoryId: selectedCategoryId,
+            title: title.trim(),
+            amount,
+            dueDate,
+          });
+        } else {
+          await api.createExpense({
+            categoryId: selectedCategoryId,
+            title: title.trim(),
+            amount,
+            dueDate,
+          });
+        }
       }
 
       closeCreateModal();
@@ -342,10 +366,16 @@ export default function BillsScreen() {
 
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                       <Pressable
+                        onPress={() => openEditExpense(exp)}
+                        style={[styles.smallIconBtn, { borderColor: colors.border }]}
+                      >
+                        <Ionicons name="pencil-outline" size={16} color={colors.textPrimary} />
+                      </Pressable>
+                      <Pressable
                         onPress={() => confirmDeleteExpense(exp)}
                         style={[styles.smallIconBtn, { borderColor: colors.border }]}
                       >
-                        <Ionicons name="trash-outline" size={16} color={colors.textSecondary} />
+                        <Ionicons name="trash-outline" size={16} color={colors.priceUp} />
                       </Pressable>
 
                       {exp.status !== 'PAID' ? (
@@ -499,9 +529,11 @@ export default function BillsScreen() {
             <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>
               {editingRecurring
                 ? 'Editar Conta Recorrente'
-                : tab === 'recurring'
-                  ? 'Nova Conta Recorrente'
-                  : 'Nova Despesa Avulsa'}
+                : editingExpense
+                  ? 'Editar Despesa'
+                  : tab === 'recurring'
+                    ? 'Nova Conta Recorrente'
+                    : 'Nova Despesa Avulsa'}
             </Text>
 
             <View style={styles.fieldGroup}>
@@ -548,7 +580,7 @@ export default function BillsScreen() {
               </ScrollView>
             </View>
 
-            {tab === 'recurring' || editingRecurring ? (
+            {!editingExpense && (tab === 'recurring' || editingRecurring) ? (
               <View style={styles.switchRow}>
                 <Text style={{ color: colors.textPrimary, fontWeight: '600' }}>Valor variável (ex.: água/luz)?</Text>
                 <Switch
@@ -610,7 +642,7 @@ export default function BillsScreen() {
                 style={[styles.confirmBtn, { backgroundColor: colors.primary }]}
               >
                 <Text style={{ color: '#FFF', fontWeight: '700' }}>
-                  {editingRecurring ? 'Atualizar' : 'Salvar'}
+                  {editingRecurring || editingExpense ? 'Atualizar' : 'Salvar'}
                 </Text>
               </Pressable>
             </View>

@@ -29,7 +29,7 @@ export function setApiCredentials(token: string | null, householdId: string | nu
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+    ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
     ...(init.headers as Record<string, string> | undefined),
   };
 
@@ -302,7 +302,16 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
-  updateExpense: (id: string, body: { amount?: number | null; status?: ExpenseStatus; title?: string }) =>
+  updateExpense: (
+    id: string,
+    body: {
+      categoryId?: string;
+      title?: string;
+      amount?: number | null;
+      dueDate?: Date;
+      status?: ExpenseStatus;
+    },
+  ) =>
     request<ExpenseDTO>(`/expenses/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(body),

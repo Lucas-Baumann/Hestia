@@ -6,6 +6,7 @@ import { prisma } from '../../config/prisma.js';
 import { requireHousehold } from '../../lib/auth.js';
 import { AppError } from '../../lib/errors.js';
 import {
+  clampDueDateForMonth,
   generateMonthlyBillsForHousehold,
   getCurrentReferenceMonth,
 } from './recurring-bills.service.js';
@@ -105,11 +106,51 @@ export async function recurringBillRoutes(app: FastifyInstance) {
       }
     }
 
-    return prisma.recurringBill.update({
+    const updated = await prisma.recurringBill.update({
       where: { id: existing.id },
       data: request.body,
       include: { category: true },
     });
+
+    // Propagate template updates to unpaid monthly expenses for current & future months
+    const currentMonth = getCurrentReferenceMonth();
+    const unpaidExpenses = await prisma.expense.findMany({
+      where: {
+        householdId: request.householdId!,
+        recurringBillId: updated.id,
+        status: { not: 'PAID' },
+        referenceMonth: { gte: currentMonth },
+      },
+    });
+
+    for (const exp of unpaidExpenses) {
+      const nextDueDate = exp.referenceMonth
+        ? clampDueDateForMonth(exp.referenceMonth, updated.dueDay)
+        : exp.dueDate;
+
+      const nextAmount = updated.isVariableAmount
+        ? exp.amount
+        : updated.defaultAmount;
+
+      const nextStatus = updated.isVariableAmount
+        ? nextAmount != null
+          ? 'PENDING'
+          : 'AWAITING_AMOUNT'
+        : 'PENDING';
+
+      await prisma.expense.update({
+        where: { id: exp.id },
+        data: {
+          title: updated.name,
+          categoryId: updated.categoryId,
+          dueDate: nextDueDate,
+          amount: nextAmount,
+          status: nextStatus,
+        },
+      });
+    }
+
+    return updated;
   });
 
   typedApp.delete('/recurring-bills/:id', {
