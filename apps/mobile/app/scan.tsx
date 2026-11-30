@@ -54,6 +54,7 @@ export default function ScanScreen() {
       return;
     }
 
+    setManualUrl(trimmed);
     setParsing(true);
     try {
       const result = await api.parseNfce(trimmed);
@@ -63,8 +64,17 @@ export default function ScanScreen() {
       Alert.alert(
         'Não foi possível ler a NFC-e',
         err instanceof Error ? err.message : 'Tente novamente ou use o cadastro manual.',
+        [
+          { text: 'Tentar novamente', onPress: () => setScanned(false) },
+          {
+            text: 'Cadastro Manual',
+            onPress: () => {
+              setScanned(false);
+              setMode('manual');
+            },
+          },
+        ],
       );
-      setScanned(false);
     } finally {
       setParsing(false);
     }

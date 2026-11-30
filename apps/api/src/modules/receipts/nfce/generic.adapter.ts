@@ -35,11 +35,12 @@ export class GenericNfceAdapter implements NfceStateAdapter {
 
     const items: ParsedReceiptItem[] = [];
 
-    // Standard SEFAZ NFC-e layout (#tabResult tr — used by SP, RJ, PR, SC, RS, SVRS)
-    $('#tabResult tr').each((_idx, row) => {
+    // 1. Standard SEFAZ NFC-e layout (#tabResult tr or tr[id^="Item"] — SP, RJ, PR, SC, RS, SVRS)
+    const standardRows = $('#tabResult tr, tr[id^="Item"]');
+    standardRows.each((_idx, row) => {
       const $row = $(row);
       const rawName = cleanWhitespace(
-        $row.find('.txtTit, .txtTit2').first().text(),
+        $row.find('.txtTit, .txtTit2, span[class*="txtTit"]').first().text(),
       );
       if (!rawName) return;
 
@@ -73,6 +74,43 @@ export class GenericNfceAdapter implements NfceStateAdapter {
         totalPrice: totalPrice > 0 ? totalPrice : Number((unitPrice * quantity).toFixed(2)),
       });
     });
+
+    // 2. Fallback: generic 5-6 column DANFE NFC-e tables (e.g. Código | Descrição | Qtde | UN | Vl Unit | Vl Total)
+    if (items.length === 0) {
+      $('table tr').each((_idx, row) => {
+        const cells = $(row).find('td');
+        if (cells.length < 4 || cells.length > 7) return;
+
+        const texts = cells.map((_i, el) => cleanWhitespace($(el).text())).get();
+        const lastVal = parseBrazilianNumber(texts[texts.length - 1] ?? '');
+        if (lastVal <= 0) return;
+
+        // Find the longest alphabetic cell as product description
+        const descCandidate = texts
+          .filter((t) => /[a-zA-ZÀ-ÿ]{3,}/.test(t) && !/^(total|valor|tributos|forma|troco|desconto)/i.test(t))
+          .sort((a, b) => b.length - a.length)[0];
+
+        if (!descCandidate) return;
+
+        const normalized = normalizeProductName(descCandidate);
+        const qtyCandidate = texts
+          .slice(1, -1)
+          .map((t) => parseBrazilianNumber(t))
+          .find((n) => n > 0 && n < 1000);
+        const quantity = qtyCandidate ?? 1;
+        const unitPrice = quantity > 0 ? Number((lastVal / quantity).toFixed(2)) : lastVal;
+
+        items.push({
+          rawName: descCandidate,
+          canonicalName: normalized.canonicalName,
+          normalizedKey: normalized.normalizedKey,
+          quantity,
+          unit: normalized.unit,
+          unitPrice,
+          totalPrice: lastVal,
+        });
+      });
+    }
 
     const totalText =
       cleanWhitespace($('#totalNota .totalNumb.txtMax').first().text()) ||

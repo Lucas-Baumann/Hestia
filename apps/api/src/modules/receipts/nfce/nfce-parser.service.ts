@@ -1,8 +1,44 @@
+import * as cheerio from 'cheerio';
 import { AppError } from '../../../lib/errors.js';
 import { GenericNfceAdapter } from './generic.adapter.js';
 import { MgNfceAdapter } from './mg.adapter.js';
 import { SpNfceAdapter } from './sp.adapter.js';
 import type { NfceStateAdapter, ParsedNfceReceipt } from './types.js';
+
+async function decodeResponseHtml(response: Response): Promise<string> {
+  const contentType = response.headers.get('content-type') ?? '';
+  const buffer = await response.arrayBuffer();
+  const isLatin1 = /iso-8859-1|windows-1252|latin1/i.test(contentType);
+  const decoder = new TextDecoder(isLatin1 ? 'iso-8859-1' : 'utf-8');
+  return decoder.decode(buffer);
+}
+
+function extractEmbeddedRedirectUrl(html: string, baseUrl: string): string | null {
+  const $ = cheerio.load(html);
+
+  const iframeSrc = $('iframe[src]').first().attr('src');
+  if (iframeSrc && !iframeSrc.startsWith('javascript:')) {
+    try {
+      return new URL(iframeSrc, baseUrl).toString();
+    } catch {
+      // ignore invalid URL
+    }
+  }
+
+  const metaRefresh = $('meta[http-equiv="refresh" i]').attr('content');
+  if (metaRefresh) {
+    const match = metaRefresh.match(/url\s*=\s*['"]?([^'"\s;]+)/i);
+    if (match?.[1]) {
+      try {
+        return new URL(match[1], baseUrl).toString();
+      } catch {
+        // ignore invalid URL
+      }
+    }
+  }
+
+  return null;
+}
 
 export class NfceParserService {
   private readonly adapters: NfceStateAdapter[];
@@ -35,24 +71,14 @@ export class NfceParserService {
     return parsed;
   }
 
-  async parseFromUrl(url: string): Promise<ParsedNfceReceipt> {
-    let parsedUrl: URL;
-    try {
-      parsedUrl = new URL(url);
-    } catch {
-      throw new AppError('URL da NFC-e inválida', 400, 'INVALID_NFCE_URL');
-    }
-
-    if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
-      throw new AppError('URL da NFC-e deve usar protocolo HTTP ou HTTPS', 400, 'INVALID_NFCE_URL');
-    }
-
+  private async fetchHtml(url: string): Promise<{ html: string; finalUrl: string }> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
 
     try {
-      const response = await fetch(parsedUrl.toString(), {
+      const response = await fetch(url, {
         method: 'GET',
+        redirect: 'follow',
         signal: controller.signal,
         headers: {
           'User-Agent':
@@ -70,8 +96,52 @@ export class NfceParserService {
         );
       }
 
-      const html = await response.text();
-      return this.parseHtml(html, parsedUrl.toString());
+      const html = await decodeResponseHtml(response);
+      return { html, finalUrl: response.url || url };
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  async parseFromUrl(url: string): Promise<ParsedNfceReceipt> {
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(url);
+    } catch {
+      throw new AppError('URL da NFC-e inválida', 400, 'INVALID_NFCE_URL');
+    }
+
+    if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+      throw new AppError('URL da NFC-e deve usar protocolo HTTP ou HTTPS', 400, 'INVALID_NFCE_URL');
+    }
+
+    try {
+      let { html, finalUrl } = await this.fetchHtml(parsedUrl.toString());
+
+      try {
+        return this.parseHtml(html, finalUrl);
+      } catch (firstErr) {
+        // Check if SEFAZ returned an iframe or meta-refresh wrapper page
+        const embeddedUrl = extractEmbeddedRedirectUrl(html, finalUrl);
+        if (embeddedUrl && embeddedUrl !== finalUrl) {
+          const second = await this.fetchHtml(embeddedUrl);
+          html = second.html;
+          finalUrl = second.finalUrl;
+          return this.parseHtml(html, finalUrl);
+        }
+
+        const $ = cheerio.load(html);
+        console.warn('[NFC-e Parser] Empty parse diagnostics:', {
+          host: parsedUrl.host,
+          finalUrl,
+          title: $('title').text().trim(),
+          htmlLength: html.length,
+          hasTabResult: $('#tabResult').length > 0,
+          hasIframe: $('iframe').length > 0,
+        });
+
+        throw firstErr;
+      }
     } catch (err) {
       if (err instanceof AppError) throw err;
       throw new AppError(
@@ -79,8 +149,6 @@ export class NfceParserService {
         502,
         'SEFAZ_UNREACHABLE',
       );
-    } finally {
-      clearTimeout(timeout);
     }
   }
 }
