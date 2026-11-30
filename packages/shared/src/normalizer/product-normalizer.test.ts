@@ -23,6 +23,17 @@ describe('normalizeProductName', () => {
     expect(rice.unit).toBe('kg');
   });
 
+  it('fixes truncated ml units and dangling single-letter endings from POS receipts', () => {
+    const soda = normalizeProductName('COCA COLA 660M');
+    expect(soda.canonicalName).toBe('Coca Cola 660ml');
+    expect(soda.normalizedKey).toBe('coca cola 660ml');
+    expect(soda.unit).toBe('ml');
+
+    const choco = normalizeProductName('CHOC ALPINO A');
+    expect(choco.canonicalName).toBe('Chocolate Alpino');
+    expect(choco.normalizedKey).toBe('chocolate alpino');
+  });
+
   it('handles empty or symbol-only inputs safely', () => {
     const empty = normalizeProductName('   ---  ');
     expect(empty.canonicalName).toBe('Produto sem nome');

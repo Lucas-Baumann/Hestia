@@ -15,11 +15,16 @@ const ABBREVIATION_MAP: Record<string, string> = {
   azeit: 'azeite',
   bisc: 'biscoito',
   bol: 'bolacha',
+  caps: 'capsula',
   choc: 'chocolate',
+  comp: 'comprimido',
   cond: 'condicionador',
+  cr: 'creme',
   crem: 'creme',
+  desod: 'desodorante',
   det: 'detergente',
   desinf: 'desinfetante',
+  esc: 'escova',
   extr: 'extrato',
   far: 'farinha',
   feij: 'feijao',
@@ -38,8 +43,10 @@ const ABBREVIATION_MAP: Record<string, string> = {
   ol: 'oleo',
   pap: 'papel',
   pres: 'presunto',
+  prot: 'protetor',
   queij: 'queijo',
   refr: 'refrigerante',
+  refrig: 'refrigerante',
   sab: 'sabonete',
   shamp: 'shampoo',
   suc: 'suco',
@@ -84,17 +91,22 @@ const NOISE_TOKENS = new Set([
   'unid',
 ]);
 
-const UNIT_REGEX = /\b(\d+(?:[.,]\d+)?)\s*(kg|g|gr|mg|ml|l|lt|un|und|pcs|pc)\b/i;
+const UNIT_REGEX = /\b(\d+(?:[.,]\d+)?)\s*(kg|g|gr|mg|ml|m|l|lt|un|und|pcs|pc)\b/i;
 
 function stripAccents(input: string): string {
   return input.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
 
-function normalizeUnitSuffix(rawUnit: string): string {
+function normalizeUnitSuffix(rawUnit: string, amountStr: string): string {
   const lower = rawUnit.toLowerCase();
   if (lower === 'gr') return 'g';
   if (lower === 'lt') return 'l';
   if (lower === 'und' || lower === 'pc' || lower === 'pcs') return 'un';
+  // Truncated "ml" on POS receipts (e.g. "660m", "350m", "600m") -> "ml"
+  if (lower === 'm') {
+    const num = Number.parseFloat(amountStr.replace(',', '.'));
+    return Number.isFinite(num) && num >= 50 ? 'ml' : 'm';
+  }
   return lower;
 }
 
@@ -140,7 +152,7 @@ export function normalizeProductName(rawName: string): NormalizedProductResult {
   let withoutMeasure = cleaned;
   if (measureMatch && measureMatch[1] && measureMatch[2]) {
     const amount = measureMatch[1];
-    const unit = normalizeUnitSuffix(measureMatch[2]);
+    const unit = normalizeUnitSuffix(measureMatch[2], amount);
     extractedUnit = unit;
     extractedMeasureDisplay = formatUnitDisplay(amount, unit);
     withoutMeasure = cleaned.replace(measureMatch[0], ' ');
@@ -157,6 +169,14 @@ export function normalizeProductName(rawName: string): NormalizedProductResult {
     const expanded = ABBREVIATION_MAP[token] ?? token;
     if (NOISE_TOKENS.has(expanded)) continue;
     meaningfulTokens.push(expanded);
+  }
+
+  // Strip dangling single-letter truncated fragment at the end (e.g. "CHOC ALPINO A" -> "Chocolate Alpino")
+  while (
+    meaningfulTokens.length > 1 &&
+    /^[a-z]$/.test(meaningfulTokens[meaningfulTokens.length - 1] ?? '')
+  ) {
+    meaningfulTokens.pop();
   }
 
   const baseTokens = meaningfulTokens.length > 0 ? meaningfulTokens : rawTokens;
