@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { api, type MonthlySummaryDTO } from '../../src/lib/api';
@@ -30,6 +31,7 @@ export default function DashboardScreen() {
   const [month, setMonth] = useState(getCurrentMonth());
   const [summary, setSummary] = useState<MonthlySummaryDTO | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
 
   const loadSummary = useCallback(async () => {
     setRefreshing(true);
@@ -49,18 +51,17 @@ export default function DashboardScreen() {
     }, [loadSummary]),
   );
 
-  function showInviteCode() {
+  async function copyInviteCode() {
     if (!activeHousehold) return;
-    Alert.alert(
-      `Convite — ${activeHousehold.name}`,
-      `Compartilhe este código com quem mora com você:\n\n${activeHousehold.inviteCode}`,
-    );
+    await Clipboard.setStringAsync(activeHousehold.inviteCode);
+    setCopiedCode(true);
+    setTimeout(() => setCopiedCode(false), 2000);
   }
 
   const maxCategoryTotal = summary?.byCategory[0]?.total || 1;
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
+    <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: colors.background }]}>
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={
@@ -77,10 +78,23 @@ export default function DashboardScreen() {
             <Text style={[styles.houseTitle, { color: colors.textPrimary }]}>
               {activeHousehold?.name ?? 'Hestia'}
             </Text>
-            <Pressable onPress={showInviteCode} style={styles.inviteChip}>
-              <Ionicons name="key-outline" size={13} color={colors.primary} />
-              <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-                Convite: <Text style={{ color: colors.textPrimary, fontWeight: '700' }}>{activeHousehold?.inviteCode}</Text>
+            <Pressable onPress={copyInviteCode} style={styles.inviteChip}>
+              <Ionicons
+                name={copiedCode ? 'checkmark-circle' : 'copy-outline'}
+                size={14}
+                color={copiedCode ? colors.priceDown : colors.primary}
+              />
+              <Text style={{ color: copiedCode ? colors.priceDown : colors.textSecondary, fontSize: 12 }}>
+                {copiedCode ? (
+                  'Código copiado!'
+                ) : (
+                  <>
+                    Convite:{' '}
+                    <Text style={{ color: colors.textPrimary, fontWeight: '700' }}>
+                      {activeHousehold?.inviteCode}
+                    </Text>
+                  </>
+                )}
               </Text>
             </Pressable>
           </View>

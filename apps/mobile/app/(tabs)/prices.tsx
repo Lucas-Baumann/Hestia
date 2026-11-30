@@ -42,7 +42,7 @@ export default function PricesScreen() {
   );
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
+    <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
         <Text style={[styles.title, { color: colors.textPrimary }]}>Preços & Mercados</Text>
         <View style={[styles.searchBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
