@@ -109,6 +109,7 @@ export const CreateReceiptInputSchema = z.object({
   storeName: z.string().trim().min(2).max(120),
   storeCnpj: z.string().trim().max(20).optional().nullable(),
   storeCity: z.string().trim().max(80).optional().nullable(),
+  categoryId: z.string().uuid().optional().nullable(),
   purchasedAt: z.coerce.date(),
   totalAmount: z.number().positive(),
   nfceUrl: z.string().url().optional().nullable(),
