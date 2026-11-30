@@ -3,8 +3,10 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import {
   CreateReceiptInputSchema,
+  formatShortStoreName,
   normalizeProductName,
   ParseNfceInputSchema,
+  suggestCategoryNameForStore,
 } from '@hestia/shared';
 import { prisma } from '../../config/prisma.js';
 import { requireHousehold } from '../../lib/auth.js';
@@ -55,6 +57,7 @@ export async function receiptRoutes(app: FastifyInstance) {
       storeName,
       storeCnpj,
       storeCity,
+      categoryId,
       purchasedAt,
       totalAmount,
       nfceUrl,
@@ -152,32 +155,43 @@ export async function receiptRoutes(app: FastifyInstance) {
         },
       });
 
-      // 4. Find or create "Mercado" category and auto-create linked Expense
-      let marketCategory = await tx.category.findFirst({
-        where: {
-          householdId,
-          name: { equals: 'Mercado', mode: 'insensitive' },
-        },
-      });
+      // 4. Resolve chosen or suggested category (e.g. Mercado, Farmácia) and auto-create linked Expense
+      let targetCategory = categoryId
+        ? await tx.category.findFirst({
+            where: { id: categoryId, householdId },
+          })
+        : null;
 
-      if (!marketCategory) {
-        marketCategory = await tx.category.create({
-          data: {
+      if (!targetCategory) {
+        const suggestedName = suggestCategoryNameForStore(store.name);
+        targetCategory = await tx.category.findFirst({
+          where: {
             householdId,
-            name: 'Mercado',
-            color: '#DC2626',
-            icon: 'shopping-cart',
+            name: { equals: suggestedName, mode: 'insensitive' },
           },
         });
+
+        if (!targetCategory) {
+          targetCategory = await tx.category.create({
+            data: {
+              householdId,
+              name: suggestedName,
+              color: suggestedName === 'Farmácia' ? '#EC4899' : '#DC2626',
+              icon: suggestedName === 'Farmácia' ? 'medkit' : 'shopping-cart',
+            },
+          });
+        }
       }
+
+      const shortStore = formatShortStoreName(store.name);
 
       await tx.expense.create({
         data: {
           householdId,
-          categoryId: marketCategory.id,
+          categoryId: targetCategory.id,
           receiptId: createdReceipt.id,
           paidByUserId: request.user.sub,
-          title: `Mercado — ${store.name}`,
+          title: `${targetCategory.name} — ${shortStore}`,
           amount: totalAmount,
           dueDate: purchasedAt,
           paidAt: purchasedAt,

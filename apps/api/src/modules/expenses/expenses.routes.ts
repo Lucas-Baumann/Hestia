@@ -298,7 +298,14 @@ export async function expenseRoutes(app: FastifyInstance) {
       throw new AppError('Despesa não encontrada', 404, 'EXPENSE_NOT_FOUND');
     }
 
-    await prisma.expense.delete({ where: { id: existing.id } });
+    await prisma.$transaction(async (tx) => {
+      await tx.expense.delete({ where: { id: existing.id } });
+      if (existing.receiptId) {
+        await tx.receipt.deleteMany({
+          where: { id: existing.receiptId, householdId: request.householdId! },
+        });
+      }
+    });
     return reply.status(204).send();
   });
 }
