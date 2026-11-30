@@ -363,6 +363,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ url }),
     }),
+  parseNfceHtml: (url: string, html: string) =>
+    request<ParsedNfceDTO>('/receipts/parse-html', {
+      method: 'POST',
+      body: JSON.stringify({ url, html }),
+    }),
   createReceipt: (body: CreateReceiptInput) =>
     request<ReceiptDetailDTO>('/receipts', {
       method: 'POST',

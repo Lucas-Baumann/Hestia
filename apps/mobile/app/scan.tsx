@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,9 +13,10 @@ import {
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
 import { normalizeProductName, type ParsedReceiptItem } from '@hestia/shared';
-import { api, type ParsedNfceDTO } from '../src/lib/api';
+import { api, ApiError, type ParsedNfceDTO } from '../src/lib/api';
 import { formatBRL, parseMoneyInput } from '../src/lib/format';
 import { useTheme } from '../src/theme/ThemeContext';
 
@@ -35,6 +37,11 @@ export default function ScanScreen() {
   const [parsing, setParsing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [manualUrl, setManualUrl] = useState('');
+
+  // Assisted SEFAZ WebView state (for states requiring CAPTCHA, e.g. SEFAZ-MG)
+  const webViewRef = useRef<WebView>(null);
+  const [webViewUrl, setWebViewUrl] = useState<string | null>(null);
+  const [extractingHtml, setExtractingHtml] = useState(false);
 
   // Review state after NFC-e parse
   const [parsedReceipt, setParsedReceipt] = useState<ParsedNfceDTO | null>(null);
@@ -61,11 +68,24 @@ export default function ScanScreen() {
       setParsedReceipt(result);
       setReviewItems(result.items);
     } catch (err) {
+      if (err instanceof ApiError && err.code === 'NFCE_CAPTCHA_REQUIRED') {
+        setWebViewUrl(trimmed);
+        setScanned(false);
+        return;
+      }
+
       Alert.alert(
         'Não foi possível ler a NFC-e',
         err instanceof Error ? err.message : 'Tente novamente ou use o cadastro manual.',
         [
           { text: 'Tentar novamente', onPress: () => setScanned(false) },
+          {
+            text: 'Abrir no navegador interno',
+            onPress: () => {
+              setWebViewUrl(trimmed);
+              setScanned(false);
+            },
+          },
           {
             text: 'Cadastro Manual',
             onPress: () => {
@@ -77,6 +97,53 @@ export default function ScanScreen() {
       );
     } finally {
       setParsing(false);
+    }
+  }
+
+  function triggerWebViewExtraction() {
+    if (!webViewRef.current) return;
+    setExtractingHtml(true);
+    webViewRef.current.injectJavaScript(`
+      (function() {
+        try {
+          window.ReactNativeWebView.postMessage(JSON.stringify({
+            url: window.location.href,
+            html: document.documentElement.outerHTML
+          }));
+        } catch (e) {
+          window.ReactNativeWebView.postMessage(JSON.stringify({ error: String(e) }));
+        }
+      })();
+      true;
+    `);
+  }
+
+  async function handleWebViewMessage(event: WebViewMessageEvent) {
+    try {
+      const payload = JSON.parse(event.nativeEvent.data) as {
+        url?: string;
+        html?: string;
+        error?: string;
+      };
+
+      if (payload.error || !payload.html || !payload.url) {
+        Alert.alert('Erro', 'Não foi possível capturar o conteúdo da página.');
+        return;
+      }
+
+      const result = await api.parseNfceHtml(payload.url, payload.html);
+      setWebViewUrl(null);
+      setParsedReceipt(result);
+      setReviewItems(result.items);
+    } catch (err) {
+      Alert.alert(
+        'Itens ainda não encontrados',
+        err instanceof Error
+          ? err.message
+          : 'Conclua a verificação da SEFAZ e aguarde a lista de produtos aparecer na tela antes de tocar em "Extrair Itens".',
+      );
+    } finally {
+      setExtractingHtml(false);
     }
   }
 
@@ -426,6 +493,56 @@ export default function ScanScreen() {
           </Pressable>
         </ScrollView>
       )}
+
+      {/* Assisted SEFAZ WebView Modal (human completes CAPTCHA, then taps Extract Items) */}
+      <Modal visible={!!webViewUrl} animationType="slide">
+        <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
+          <View style={[styles.webHeader, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: colors.textPrimary, fontWeight: '800', fontSize: 16 }}>
+                Verificação SEFAZ
+              </Text>
+              <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+                Confirme o CAPTCHA abaixo. Quando os produtos aparecerem, toque em &quot;Extrair Itens&quot;.
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => setWebViewUrl(null)}
+              style={[styles.closeBtn, { backgroundColor: colors.background, borderColor: colors.border }]}
+            >
+              <Ionicons name="close" size={20} color={colors.textPrimary} />
+            </Pressable>
+          </View>
+
+          {webViewUrl ? (
+            <WebView
+              ref={webViewRef}
+              source={{ uri: webViewUrl }}
+              style={{ flex: 1 }}
+              javaScriptEnabled
+              domStorageEnabled
+              onMessage={handleWebViewMessage}
+            />
+          ) : null}
+
+          <View style={[styles.webFooter, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
+            <Pressable
+              onPress={triggerWebViewExtraction}
+              disabled={extractingHtml}
+              style={[
+                styles.primaryBtn,
+                { backgroundColor: colors.primary, opacity: extractingHtml ? 0.7 : 1 },
+              ]}
+            >
+              {extractingHtml ? (
+                <ActivityIndicator color="#FFF" />
+              ) : (
+                <Text style={styles.primaryBtnText}>Extrair Itens da Nota</Text>
+              )}
+            </Pressable>
+          </View>
+        </SafeAreaView>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -499,5 +616,16 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     paddingVertical: 12,
+  },
+  webHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderBottomWidth: 1,
+  },
+  webFooter: {
+    padding: 14,
+    borderTopWidth: 1,
   },
 });
