@@ -63,6 +63,7 @@ export function PricesPage() {
   const tickColor = isDark ? '#94A3B8' : '#475569';
   const tooltipBg = isDark ? '#141821' : '#FFFFFF';
   const tooltipBorder = isDark ? '#232938' : '#E2E8F0';
+  const tooltipText = isDark ? '#F8FAFC' : '#0F172A';
 
   const chartData =
     detail?.history.map((h) => ({
@@ -220,9 +221,12 @@ export function PricesPage() {
                         contentStyle={{
                           backgroundColor: tooltipBg,
                           borderColor: tooltipBorder,
+                          color: tooltipText,
                           borderRadius: 12,
                           fontSize: 12,
                         }}
+                        itemStyle={{ color: tooltipText }}
+                        labelStyle={{ color: tickColor, fontWeight: 600 }}
                         formatter={(value: number) => [formatCurrency(value), 'Preço unitário']}
                         labelFormatter={(label, payload) => {
                           const store = payload?.[0]?.payload?.store;
