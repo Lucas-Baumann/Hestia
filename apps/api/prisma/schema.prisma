@@ -31,8 +31,10 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  memberships  HouseholdMember[]
-  paidExpenses Expense[]         @relation("PaidByUser")
+  memberships     HouseholdMember[]
+  paidExpenses    Expense[]         @relation("PaidByUser")
+  createdExpenses Expense[]         @relation("CreatedExpenseByUser")
+  createdReceipts Receipt[]         @relation("CreatedReceiptByUser")
 
   @@map("users")
 }
@@ -113,6 +115,7 @@ model Expense {
   categoryId      String        @map("category_id") @db.Uuid
   recurringBillId String?       @map("recurring_bill_id") @db.Uuid
   receiptId       String?       @unique @map("receipt_id") @db.Uuid
+  createdByUserId String?       @map("created_by_user_id") @db.Uuid
   paidByUserId    String?       @map("paid_by_user_id") @db.Uuid
   title           String
   amount          Decimal?      @db.Decimal(10, 2)
@@ -127,6 +130,7 @@ model Expense {
   category      Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   recurringBill RecurringBill? @relation(fields: [recurringBillId], references: [id], onDelete: SetNull)
   receipt       Receipt?       @relation(fields: [receiptId], references: [id], onDelete: SetNull)
+  createdByUser User?          @relation("CreatedExpenseByUser", fields: [createdByUserId], references: [id], onDelete: SetNull)
   paidByUser    User?          @relation("PaidByUser", fields: [paidByUserId], references: [id], onDelete: SetNull)
 
   @@unique([householdId, recurringBillId, referenceMonth])
@@ -169,19 +173,21 @@ model Product {
 }
 
 model Receipt {
-  id          String        @id @default(uuid()) @db.Uuid
-  householdId String        @map("household_id") @db.Uuid
-  storeId     String        @map("store_id") @db.Uuid
-  purchasedAt DateTime      @map("purchased_at")
-  totalAmount Decimal       @map("total_amount") @db.Decimal(10, 2)
-  nfceUrl     String?       @map("nfce_url")
-  source      ReceiptSource @default(MANUAL)
-  createdAt   DateTime      @default(now()) @map("created_at")
+  id              String        @id @default(uuid()) @db.Uuid
+  householdId     String        @map("household_id") @db.Uuid
+  storeId         String        @map("store_id") @db.Uuid
+  createdByUserId String?       @map("created_by_user_id") @db.Uuid
+  purchasedAt     DateTime      @map("purchased_at")
+  totalAmount     Decimal       @map("total_amount") @db.Decimal(10, 2)
+  nfceUrl         String?       @map("nfce_url")
+  source          ReceiptSource @default(MANUAL)
+  createdAt       DateTime      @default(now()) @map("created_at")
 
-  household Household     @relation(fields: [householdId], references: [id], onDelete: Cascade)
-  store     Store         @relation(fields: [storeId], references: [id], onDelete: Restrict)
-  items     ReceiptItem[]
-  expense   Expense?
+  household     Household     @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  store         Store         @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  createdByUser User?         @relation("CreatedReceiptByUser", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  items         ReceiptItem[]
+  expense       Expense?
 
   @@index([householdId, purchasedAt])
   @@index([storeId])

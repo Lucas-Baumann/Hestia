@@ -67,6 +67,7 @@ export async function expenseRoutes(app: FastifyInstance) {
       },
       include: {
         category: true,
+        createdByUser: { select: { id: true, name: true } },
         paidByUser: { select: { id: true, name: true } },
         receipt: {
           select: {
@@ -184,6 +185,7 @@ export async function expenseRoutes(app: FastifyInstance) {
       data: {
         householdId: request.householdId!,
         categoryId,
+        createdByUserId: request.user.sub,
         title,
         amount: amount ?? null,
         dueDate,
@@ -191,7 +193,11 @@ export async function expenseRoutes(app: FastifyInstance) {
         paidAt: resolvedStatus === 'PAID' ? new Date() : null,
         paidByUserId: resolvedStatus === 'PAID' ? request.user.sub : null,
       },
-      include: { category: true },
+      include: {
+        category: true,
+        createdByUser: { select: { id: true, name: true } },
+        paidByUser: { select: { id: true, name: true } },
+      },
     });
 
     return reply.status(201).send(expense);

@@ -139,6 +139,7 @@ export async function receiptRoutes(app: FastifyInstance) {
         data: {
           householdId,
           storeId: store.id,
+          createdByUserId: request.user.sub,
           purchasedAt,
           totalAmount,
           nfceUrl: nfceUrl ?? null,
@@ -149,6 +150,7 @@ export async function receiptRoutes(app: FastifyInstance) {
         },
         include: {
           store: true,
+          createdByUser: { select: { id: true, name: true } },
           items: {
             include: { product: true },
           },
@@ -190,6 +192,7 @@ export async function receiptRoutes(app: FastifyInstance) {
           householdId,
           categoryId: targetCategory.id,
           receiptId: createdReceipt.id,
+          createdByUserId: request.user.sub,
           paidByUserId: request.user.sub,
           title: `${targetCategory.name} — ${shortStore}`,
           amount: totalAmount,
@@ -227,6 +230,7 @@ export async function receiptRoutes(app: FastifyInstance) {
       },
       include: {
         store: true,
+        createdByUser: { select: { id: true, name: true } },
         _count: { select: { items: true } },
       },
       orderBy: { purchasedAt: 'desc' },
@@ -240,6 +244,7 @@ export async function receiptRoutes(app: FastifyInstance) {
       totalAmount: Number(r.totalAmount),
       source: r.source,
       store: r.store,
+      createdByUser: r.createdByUser,
       itemsCount: r._count.items,
     }));
   });
