@@ -14,10 +14,27 @@ export const ReferenceMonthSchema = z
   .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Formato deve ser YYYY-MM');
 
 // Auth
+export const StrongPasswordSchema = z
+  .string()
+  .min(8, 'A senha deve ter pelo menos 8 caracteres')
+  .max(128)
+  .regex(/[A-Z]/, 'A senha deve conter pelo menos uma letra maiúscula')
+  .regex(/[a-z]/, 'A senha deve conter pelo menos uma letra minúscula')
+  .regex(/[0-9]/, 'A senha deve conter pelo menos um número');
+
+export function checkPasswordRules(password: string) {
+  return {
+    minLength: password.length >= 8,
+    hasUpper: /[A-Z]/.test(password),
+    hasLower: /[a-z]/.test(password),
+    hasNumber: /[0-9]/.test(password),
+  };
+}
+
 export const RegisterInputSchema = z.object({
-  name: z.string().trim().min(2).max(100),
-  email: z.string().trim().email().toLowerCase(),
-  password: z.string().min(6).max(128),
+  name: z.string().trim().min(2, 'Informe seu nome').max(100),
+  email: z.string().trim().email('E-mail inválido').toLowerCase(),
+  password: StrongPasswordSchema,
 });
 export type RegisterInput = z.infer<typeof RegisterInputSchema>;
 

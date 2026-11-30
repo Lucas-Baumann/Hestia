@@ -234,6 +234,8 @@ export interface ProductPriceDetailDTO extends ProductPriceItemDTO {
 
 export const api = {
   // Auth
+  checkEmail: (email: string) =>
+    request<{ available: boolean }>(`/auth/check-email?email=${encodeURIComponent(email.trim().toLowerCase())}`),
   register: (body: { name: string; email: string; password: string }) =>
     request<{ token: string; user: UserDTO }>('/auth/register', {
       method: 'POST',

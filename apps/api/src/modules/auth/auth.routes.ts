@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
+import { z } from 'zod';
 import { LoginInputSchema, RegisterInputSchema } from '@hestia/shared';
 import { prisma } from '../../config/prisma.js';
 import { authenticate } from '../../lib/auth.js';
@@ -8,6 +9,22 @@ import { AppError } from '../../lib/errors.js';
 
 export async function authRoutes(app: FastifyInstance) {
   const typedApp = app.withTypeProvider<ZodTypeProvider>();
+
+  typedApp.get('/auth/check-email', {
+    schema: {
+      tags: ['Auth'],
+      summary: 'Verifica se um e-mail está disponível para cadastro',
+      querystring: z.object({
+        email: z.string().trim().email().toLowerCase(),
+      }),
+    },
+  }, async (request) => {
+    const existing = await prisma.user.findUnique({
+      where: { email: request.query.email },
+      select: { id: true },
+    });
+    return { available: !existing };
+  });
 
   typedApp.post('/auth/register', {
     schema: {

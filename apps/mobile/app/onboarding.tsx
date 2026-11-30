@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -48,7 +51,15 @@ export default function OnboardingScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
-      <View style={styles.container}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ flex: 1 }}
+      >
+        <ScrollView
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
         <HestiaLogo subtitle={`Olá, ${user?.name ?? ''}! Vamos configurar sua casa.`} />
 
         <View style={[styles.segment, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -149,7 +160,8 @@ export default function OnboardingScreen() {
         <Pressable onPress={logout} style={{ alignItems: 'center' }}>
           <Text style={{ color: colors.textSecondary, fontSize: 14 }}>Sair da conta</Text>
         </Pressable>
-      </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -157,8 +169,9 @@ export default function OnboardingScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   container: {
-    flex: 1,
+    flexGrow: 1,
     padding: 24,
+    paddingBottom: 48,
     justifyContent: 'center',
     gap: 20,
   },

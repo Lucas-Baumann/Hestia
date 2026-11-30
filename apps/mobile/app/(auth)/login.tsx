@@ -4,6 +4,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -11,6 +12,7 @@ import {
 } from 'react-native';
 import { Link } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { HestiaLogo } from '../../src/components/HestiaLogo';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { useTheme } from '../../src/theme/ThemeContext';
@@ -21,6 +23,7 @@ export default function LoginScreen() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -43,88 +46,101 @@ export default function LoginScreen() {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.container}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ flex: 1 }}
       >
-        <HestiaLogo subtitle="Contas da casa, notas NFC-e e histórico de preços" />
-
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: colors.surface, borderColor: colors.border },
-          ]}
+        <ScrollView
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
-          <Text style={[styles.heading, { color: colors.textPrimary }]}>Entrar</Text>
+          <HestiaLogo subtitle="Contas da casa, notas NFC-e e histórico de preços" />
 
-          {error ? (
-            <View style={[styles.errorBox, { backgroundColor: `${colors.priceUp}20`, borderColor: colors.priceUp }]}>
-              <Text style={{ color: colors.priceUp, fontSize: 13 }}>{error}</Text>
-            </View>
-          ) : null}
-
-          <View style={styles.field}>
-            <Text style={[styles.label, { color: colors.textSecondary }]}>E-mail</Text>
-            <TextInput
-              value={email}
-              onChangeText={setEmail}
-              placeholder="voce@exemplo.com"
-              placeholderTextColor={colors.textSecondary}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              style={[
-                styles.input,
-                {
-                  backgroundColor: colors.background,
-                  borderColor: colors.border,
-                  color: colors.textPrimary,
-                },
-              ]}
-            />
-          </View>
-
-          <View style={styles.field}>
-            <Text style={[styles.label, { color: colors.textSecondary }]}>Senha</Text>
-            <TextInput
-              value={password}
-              onChangeText={setPassword}
-              placeholder="••••••••"
-              placeholderTextColor={colors.textSecondary}
-              secureTextEntry
-              style={[
-                styles.input,
-                {
-                  backgroundColor: colors.background,
-                  borderColor: colors.border,
-                  color: colors.textPrimary,
-                },
-              ]}
-            />
-          </View>
-
-          <Pressable
-            onPress={handleLogin}
-            disabled={submitting}
-            style={({ pressed }) => [
-              styles.button,
-              { backgroundColor: pressed ? colors.primaryHover : colors.primary, opacity: submitting ? 0.7 : 1 },
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: colors.surface, borderColor: colors.border },
             ]}
           >
-            {submitting ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Text style={styles.buttonText}>Entrar</Text>
-            )}
-          </Pressable>
-        </View>
+            <Text style={[styles.heading, { color: colors.textPrimary }]}>Entrar</Text>
 
-        <View style={styles.footer}>
-          <Text style={{ color: colors.textSecondary }}>Ainda não tem conta? </Text>
-          <Link href="/(auth)/register" asChild>
-            <Pressable>
-              <Text style={{ color: colors.primary, fontWeight: '700' }}>Criar conta</Text>
+            {error ? (
+              <View style={[styles.errorBox, { backgroundColor: `${colors.priceUp}20`, borderColor: colors.priceUp }]}>
+                <Text style={{ color: colors.priceUp, fontSize: 13 }}>{error}</Text>
+              </View>
+            ) : null}
+
+            <View style={styles.field}>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>E-mail</Text>
+              <TextInput
+                value={email}
+                onChangeText={setEmail}
+                placeholder="voce@exemplo.com"
+                placeholderTextColor={colors.textSecondary}
+                autoCapitalize="none"
+                keyboardType="email-address"
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: colors.background,
+                    borderColor: colors.border,
+                    color: colors.textPrimary,
+                  },
+                ]}
+              />
+            </View>
+
+            <View style={styles.field}>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>Senha</Text>
+              <View
+                style={[
+                  styles.passwordWrap,
+                  { backgroundColor: colors.background, borderColor: colors.border },
+                ]}
+              >
+                <TextInput
+                  value={password}
+                  onChangeText={setPassword}
+                  placeholder="••••••••"
+                  placeholderTextColor={colors.textSecondary}
+                  secureTextEntry={!showPassword}
+                  style={{ flex: 1, color: colors.textPrimary, fontSize: 15, paddingVertical: 12 }}
+                />
+                <Pressable onPress={() => setShowPassword((v) => !v)} style={{ padding: 6 }}>
+                  <Ionicons
+                    name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                    size={20}
+                    color={colors.textSecondary}
+                  />
+                </Pressable>
+              </View>
+            </View>
+
+            <Pressable
+              onPress={handleLogin}
+              disabled={submitting}
+              style={({ pressed }) => [
+                styles.button,
+                { backgroundColor: pressed ? colors.primaryHover : colors.primary, opacity: submitting ? 0.7 : 1 },
+              ]}
+            >
+              {submitting ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.buttonText}>Entrar</Text>
+              )}
             </Pressable>
-          </Link>
-        </View>
+          </View>
+
+          <View style={styles.footer}>
+            <Text style={{ color: colors.textSecondary }}>Ainda não tem conta? </Text>
+            <Link href="/(auth)/register" asChild>
+              <Pressable>
+                <Text style={{ color: colors.primary, fontWeight: '700' }}>Criar conta</Text>
+              </Pressable>
+            </Link>
+          </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -133,8 +149,9 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   container: {
-    flex: 1,
+    flexGrow: 1,
     padding: 24,
+    paddingBottom: 48,
     justifyContent: 'center',
     gap: 28,
   },
@@ -161,6 +178,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
+  },
+  passwordWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingLeft: 14,
+    paddingRight: 8,
   },
   button: {
     borderRadius: 12,
