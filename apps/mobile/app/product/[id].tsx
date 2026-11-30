@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { formatShortStoreName } from '@hestia/shared';
 import { api, type ProductPriceDetailDTO } from '../../src/lib/api';
 import { formatBRL, formatDateBR } from '../../src/lib/format';
 import { useTheme } from '../../src/theme/ThemeContext';
@@ -143,9 +144,9 @@ export default function ProductPriceDetailScreen() {
             style={[styles.row, idx > 0 && { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10 }]}
           >
             <View style={{ flex: 1 }}>
-              <Text style={{ color: colors.textPrimary, fontWeight: '700' }}>
+              <Text style={{ color: colors.textPrimary, fontWeight: '700' }} numberOfLines={1}>
                 {idx === 0 ? '★ ' : ''}
-                {store.storeName}
+                {formatShortStoreName(store.storeName)}
               </Text>
               <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
                 {store.purchaseCount} compra(s) · Menor: {formatBRL(store.lowestPrice)}
@@ -170,7 +171,9 @@ export default function ProductPriceDetailScreen() {
             style={[styles.row, idx > 0 && { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10 }]}
           >
             <View style={{ flex: 1 }}>
-              <Text style={{ color: colors.textPrimary, fontWeight: '600' }}>{h.storeName}</Text>
+              <Text style={{ color: colors.textPrimary, fontWeight: '600' }} numberOfLines={1}>
+                {formatShortStoreName(h.storeName)}
+              </Text>
               <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
                 {formatDateBR(h.purchasedAt)} · Qtd {h.quantity}
               </Text>

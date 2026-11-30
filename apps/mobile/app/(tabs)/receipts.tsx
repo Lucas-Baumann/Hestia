@@ -11,6 +11,7 @@ import {
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { formatShortStoreName } from '@hestia/shared';
 import { api, type ReceiptListItemDTO } from '../../src/lib/api';
 import { formatBRL, formatDateBR } from '../../src/lib/format';
 import { useTheme } from '../../src/theme/ThemeContext';
@@ -77,8 +78,8 @@ export default function ReceiptsScreen() {
             >
               <View style={styles.cardRow}>
                 <View style={{ flex: 1, gap: 3 }}>
-                  <Text style={[styles.storeName, { color: colors.textPrimary }]}>
-                    {receipt.store.name}
+                  <Text style={[styles.storeName, { color: colors.textPrimary }]} numberOfLines={1}>
+                    {formatShortStoreName(receipt.store.name)}
                   </Text>
                   <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
                     {formatDateBR(receipt.purchasedAt)} · {receipt.itemsCount} ite{receipt.itemsCount === 1 ? 'm' : 'ns'}

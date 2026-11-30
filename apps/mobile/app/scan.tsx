@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -15,8 +15,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { WebView, type WebViewMessageEvent, type WebViewProps } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
-import { normalizeProductName, type ParsedReceiptItem } from '@hestia/shared';
-import { api, ApiError, type ParsedNfceDTO } from '../src/lib/api';
+import {
+  formatShortStoreName,
+  normalizeProductName,
+  suggestCategoryNameForStore,
+  type ParsedReceiptItem,
+} from '@hestia/shared';
+import { api, ApiError, type CategoryDTO, type ParsedNfceDTO } from '../src/lib/api';
 import { formatBRL, parseMoneyInput } from '../src/lib/format';
 import { useTheme } from '../src/theme/ThemeContext';
 
@@ -47,6 +52,29 @@ export default function ScanScreen() {
   const [webViewUrl, setWebViewUrl] = useState<string | null>(null);
   const [extractingHtml, setExtractingHtml] = useState(false);
 
+  // Categories for tagging the purchase (Mercado, Farmácia, etc.)
+  const [categories, setCategories] = useState<CategoryDTO[]>([]);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('');
+
+  useEffect(() => {
+    api
+      .listCategories()
+      .then((list) => {
+        setCategories(list);
+        const market = list.find((c) => c.name.toLowerCase() === 'mercado') ?? list[0];
+        if (market) setSelectedCategoryId(market.id);
+      })
+      .catch(() => {});
+  }, []);
+
+  function applySuggestedCategory(name: string) {
+    const suggested = suggestCategoryNameForStore(name).toLowerCase();
+    const match = categories.find((c) => c.name.toLowerCase() === suggested);
+    if (match) {
+      setSelectedCategoryId(match.id);
+    }
+  }
+
   // Review state after NFC-e parse
   const [parsedReceipt, setParsedReceipt] = useState<ParsedNfceDTO | null>(null);
   const [reviewItems, setReviewItems] = useState<ParsedReceiptItem[]>([]);
@@ -71,6 +99,7 @@ export default function ScanScreen() {
       const result = await api.parseNfce(trimmed);
       setParsedReceipt(result);
       setReviewItems(result.items);
+      applySuggestedCategory(result.store.name);
     } catch (err) {
       if (err instanceof ApiError && err.code === 'NFCE_CAPTCHA_REQUIRED') {
         setWebViewUrl(trimmed);
@@ -139,6 +168,7 @@ export default function ScanScreen() {
       setWebViewUrl(null);
       setParsedReceipt(result);
       setReviewItems(result.items);
+      applySuggestedCategory(result.store.name);
     } catch (err) {
       Alert.alert(
         'Itens ainda não encontrados',
@@ -162,13 +192,14 @@ export default function ScanScreen() {
         storeName: parsedReceipt.store.name,
         storeCnpj: parsedReceipt.store.cnpj,
         storeCity: parsedReceipt.store.city,
+        categoryId: selectedCategoryId || undefined,
         purchasedAt: new Date(parsedReceipt.purchasedAt),
         totalAmount: totalAmount > 0 ? totalAmount : parsedReceipt.totalAmount,
         nfceUrl: parsedReceipt.nfceUrl,
         source: 'NFCE_QR',
         items: reviewItems,
       });
-      Alert.alert('Compra salva!', 'Os itens foram adicionados ao histórico e a despesa foi lançada em Mercado.');
+      Alert.alert('Compra salva!', 'Os itens foram adicionados ao histórico e a despesa foi lançada na categoria selecionada.');
       router.back();
     } catch (err) {
       Alert.alert('Erro ao salvar', err instanceof Error ? err.message : 'Tente novamente.');
@@ -227,12 +258,13 @@ export default function ScanScreen() {
     try {
       await api.createReceipt({
         storeName: storeName.trim(),
+        categoryId: selectedCategoryId || undefined,
         purchasedAt: new Date(),
         totalAmount,
         source: 'MANUAL',
         items,
       });
-      Alert.alert('Compra salva!', 'Compra registrada e lançada automaticamente em Mercado.');
+      Alert.alert('Compra salva!', 'Compra registrada e lançada automaticamente na categoria selecionada.');
       router.back();
     } catch (err) {
       Alert.alert('Erro', err instanceof Error ? err.message : 'Falha ao salvar compra');
@@ -282,11 +314,41 @@ export default function ScanScreen() {
               NFC-e ({parsedReceipt.uf}) · {reviewItems.length} itens
             </Text>
             <Text style={[styles.storeTitle, { color: colors.textPrimary }]}>
-              {parsedReceipt.store.name}
+              {formatShortStoreName(parsedReceipt.store.name)}
             </Text>
             <Text style={[styles.bigTotal, { color: colors.primary }]}>
               {formatBRL(parsedReceipt.totalAmount)}
             </Text>
+
+            {categories.length > 0 ? (
+              <View style={{ gap: 6, marginTop: 4 }}>
+                <Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: '600' }}>
+                  Categoria da compra
+                </Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                  {categories.map((cat) => {
+                    const selected = cat.id === selectedCategoryId;
+                    return (
+                      <Pressable
+                        key={cat.id}
+                        onPress={() => setSelectedCategoryId(cat.id)}
+                        style={[
+                          styles.catChip,
+                          {
+                            backgroundColor: selected ? colors.primary : colors.background,
+                            borderColor: selected ? colors.primary : colors.border,
+                          },
+                        ]}
+                      >
+                        <Text style={{ color: selected ? '#FFF' : colors.textPrimary, fontSize: 12, fontWeight: '600' }}>
+                          {cat.name}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            ) : null}
           </View>
 
           <Text style={[styles.subHeading, { color: colors.textSecondary }]}>
@@ -411,14 +473,47 @@ export default function ScanScreen() {
             </Text>
             <TextInput
               value={storeName}
-              onChangeText={setStoreName}
-              placeholder="Ex.: Mercado do Bairro"
+              onChangeText={(text) => {
+                setStoreName(text);
+                applySuggestedCategory(text);
+              }}
+              placeholder="Ex.: Mercado do Bairro, Drogaria..."
               placeholderTextColor={colors.textSecondary}
               style={[
                 styles.input,
                 { backgroundColor: colors.background, borderColor: colors.border, color: colors.textPrimary },
               ]}
             />
+
+            {categories.length > 0 ? (
+              <View style={{ gap: 6 }}>
+                <Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: '600' }}>
+                  Categoria
+                </Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                  {categories.map((cat) => {
+                    const selected = cat.id === selectedCategoryId;
+                    return (
+                      <Pressable
+                        key={cat.id}
+                        onPress={() => setSelectedCategoryId(cat.id)}
+                        style={[
+                          styles.catChip,
+                          {
+                            backgroundColor: selected ? colors.primary : colors.background,
+                            borderColor: selected ? colors.primary : colors.border,
+                          },
+                        ]}
+                      >
+                        <Text style={{ color: selected ? '#FFF' : colors.textPrimary, fontSize: 12, fontWeight: '600' }}>
+                          {cat.name}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            ) : null}
           </View>
 
           {manualItems.map((row, idx) => (
@@ -631,5 +726,11 @@ const styles = StyleSheet.create({
   webFooter: {
     padding: 14,
     borderTopWidth: 1,
+  },
+  catChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
   },
 });

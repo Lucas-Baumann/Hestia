@@ -186,7 +186,11 @@ export default function BillsScreen() {
   }
 
   function confirmDeleteExpense(expense: ExpenseDTO) {
-    Alert.alert('Excluir lançamento', `Deseja remover "${expense.title}" deste mês?`, [
+    const message = expense.receiptId
+      ? `Esta despesa está vinculada a uma compra. Deseja remover "${expense.title}" de Contas e também da aba Compras?`
+      : `Deseja remover "${expense.title}" deste mês?`;
+
+    Alert.alert('Excluir lançamento', message, [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Excluir',

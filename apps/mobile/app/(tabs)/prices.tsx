@@ -12,6 +12,7 @@ import {
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { formatShortStoreName } from '@hestia/shared';
 import { api, type ProductPriceItemDTO } from '../../src/lib/api';
 import { formatBRL } from '../../src/lib/format';
 import { useTheme } from '../../src/theme/ThemeContext';
@@ -105,8 +106,9 @@ export default function PricesScreen() {
                     <Text style={[styles.prodName, { color: colors.textPrimary }]}>
                       {prod.canonicalName}
                     </Text>
-                    <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-                      {analytics.purchaseCount} compra{analytics.purchaseCount === 1 ? '' : 's'} · Último: {analytics.lastStoreName ?? '-'}
+                    <Text style={{ color: colors.textSecondary, fontSize: 12 }} numberOfLines={1}>
+                      {analytics.purchaseCount} compra{analytics.purchaseCount === 1 ? '' : 's'} · Último:{' '}
+                      {analytics.lastStoreName ? formatShortStoreName(analytics.lastStoreName) : '-'}
                     </Text>
                   </View>
 
@@ -125,17 +127,21 @@ export default function PricesScreen() {
                 </View>
 
                 <View style={[styles.metaRow, { borderTopColor: colors.border }]}>
-                  <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-                    Menor histórico:{' '}
+                  <Text style={{ color: colors.textSecondary, fontSize: 12, flexShrink: 0 }}>
+                    Menor:{' '}
                     <Text style={{ color: colors.priceDown, fontWeight: '700' }}>
                       {analytics.lowestPrice !== null ? formatBRL(analytics.lowestPrice) : '-'}
                     </Text>
                   </Text>
                   {analytics.cheapestStore ? (
-                    <Text style={{ color: colors.textSecondary, fontSize: 12 }} numberOfLines={1}>
+                    <Text
+                      style={{ color: colors.textSecondary, fontSize: 12, flex: 1, textAlign: 'right' }}
+                      numberOfLines={1}
+                      ellipsizeMode="tail"
+                    >
                       Mais barato:{' '}
                       <Text style={{ color: colors.textPrimary, fontWeight: '700' }}>
-                        {analytics.cheapestStore.storeName}
+                        {formatShortStoreName(analytics.cheapestStore.storeName)}
                       </Text>
                     </Text>
                   ) : null}
