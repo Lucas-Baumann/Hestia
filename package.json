@@ -8,6 +8,7 @@
   ],
   "scripts": {
     "dev:api": "npm run dev --workspace=@hestia/api",
+    "dev:mobile": "npm run start --workspace=@hestia/mobile",
     "build": "npm run build --workspace=@hestia/shared && npm run build --workspace=@hestia/api",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",

@@ -1,0 +1,493 @@
+import React, { useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import { Ionicons } from '@expo/vector-icons';
+import { normalizeProductName, type ParsedReceiptItem } from '@hestia/shared';
+import { api, type ParsedNfceDTO } from '../src/lib/api';
+import { formatBRL, parseMoneyInput } from '../src/lib/format';
+import { useTheme } from '../src/theme/ThemeContext';
+
+interface ManualItemDraft {
+  id: string;
+  name: string;
+  qty: string;
+  unitPrice: string;
+}
+
+export default function ScanScreen() {
+  const { colors } = useTheme();
+  const router = useRouter();
+  const [permission, requestPermission] = useCameraPermissions();
+
+  const [mode, setMode] = useState<'qr' | 'manual'>('qr');
+  const [scanned, setScanned] = useState(false);
+  const [parsing, setParsing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [manualUrl, setManualUrl] = useState('');
+
+  // Review state after NFC-e parse
+  const [parsedReceipt, setParsedReceipt] = useState<ParsedNfceDTO | null>(null);
+  const [reviewItems, setReviewItems] = useState<ParsedReceiptItem[]>([]);
+
+  // Manual purchase state
+  const [storeName, setStoreName] = useState('');
+  const [manualItems, setManualItems] = useState<ManualItemDraft[]>([
+    { id: '1', name: '', qty: '1', unitPrice: '' },
+  ]);
+
+  async function handleParseUrl(url: string) {
+    const trimmed = url.trim();
+    if (!trimmed.startsWith('http')) {
+      Alert.alert('QR inválido', 'O QR Code lido não parece ser uma URL de NFC-e.');
+      setScanned(false);
+      return;
+    }
+
+    setParsing(true);
+    try {
+      const result = await api.parseNfce(trimmed);
+      setParsedReceipt(result);
+      setReviewItems(result.items);
+    } catch (err) {
+      Alert.alert(
+        'Não foi possível ler a NFC-e',
+        err instanceof Error ? err.message : 'Tente novamente ou use o cadastro manual.',
+      );
+      setScanned(false);
+    } finally {
+      setParsing(false);
+    }
+  }
+
+  async function handleConfirmParsedReceipt() {
+    if (!parsedReceipt) return;
+    setSaving(true);
+    try {
+      const totalAmount = Number(
+        reviewItems.reduce((sum, item) => sum + item.totalPrice, 0).toFixed(2),
+      );
+      await api.createReceipt({
+        storeName: parsedReceipt.store.name,
+        storeCnpj: parsedReceipt.store.cnpj,
+        storeCity: parsedReceipt.store.city,
+        purchasedAt: new Date(parsedReceipt.purchasedAt),
+        totalAmount: totalAmount > 0 ? totalAmount : parsedReceipt.totalAmount,
+        nfceUrl: parsedReceipt.nfceUrl,
+        source: 'NFCE_QR',
+        items: reviewItems,
+      });
+      Alert.alert('Compra salva!', 'Os itens foram adicionados ao histórico e a despesa foi lançada em Mercado.');
+      router.back();
+    } catch (err) {
+      Alert.alert('Erro ao salvar', err instanceof Error ? err.message : 'Tente novamente.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function addManualItemRow() {
+    setManualItems((prev) => [
+      ...prev,
+      { id: String(Date.now()), name: '', qty: '1', unitPrice: '' },
+    ]);
+  }
+
+  function updateManualRow(id: string, field: keyof ManualItemDraft, value: string) {
+    setManualItems((prev) =>
+      prev.map((row) => (row.id === id ? { ...row, [field]: value } : row)),
+    );
+  }
+
+  async function handleSaveManualReceipt() {
+    if (storeName.trim().length < 2) {
+      Alert.alert('Atenção', 'Informe o nome do mercado.');
+      return;
+    }
+
+    const items: ParsedReceiptItem[] = [];
+    for (const row of manualItems) {
+      if (!row.name.trim()) continue;
+      const qty = parseMoneyInput(row.qty) ?? 1;
+      const unitPrice = parseMoneyInput(row.unitPrice);
+      if (!unitPrice) {
+        Alert.alert('Atenção', `Informe o preço unitário de "${row.name}".`);
+        return;
+      }
+      const norm = normalizeProductName(row.name.trim());
+      items.push({
+        rawName: row.name.trim(),
+        canonicalName: norm.canonicalName,
+        normalizedKey: norm.normalizedKey,
+        quantity: qty,
+        unit: norm.unit,
+        unitPrice,
+        totalPrice: Number((qty * unitPrice).toFixed(2)),
+      });
+    }
+
+    if (items.length === 0) {
+      Alert.alert('Atenção', 'Adicione pelo menos 1 produto.');
+      return;
+    }
+
+    const totalAmount = Number(items.reduce((sum, i) => sum + i.totalPrice, 0).toFixed(2));
+    setSaving(true);
+    try {
+      await api.createReceipt({
+        storeName: storeName.trim(),
+        purchasedAt: new Date(),
+        totalAmount,
+        source: 'MANUAL',
+        items,
+      });
+      Alert.alert('Compra salva!', 'Compra registrada e lançada automaticamente em Mercado.');
+      router.back();
+    } catch (err) {
+      Alert.alert('Erro', err instanceof Error ? err.message : 'Falha ao salvar compra');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
+      <View style={styles.header}>
+        <Text style={[styles.title, { color: colors.textPrimary }]}>Registrar Compra</Text>
+        <Pressable
+          onPress={() => router.back()}
+          style={[styles.closeBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+        >
+          <Ionicons name="close" size={20} color={colors.textPrimary} />
+        </Pressable>
+      </View>
+
+      {!parsedReceipt ? (
+        <View style={[styles.segment, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Pressable
+            onPress={() => setMode('qr')}
+            style={[styles.segmentBtn, mode === 'qr' && { backgroundColor: colors.primary }]}
+          >
+            <Text style={{ color: mode === 'qr' ? '#FFF' : colors.textSecondary, fontWeight: '700' }}>
+              QR Code NFC-e
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setMode('manual')}
+            style={[styles.segmentBtn, mode === 'manual' && { backgroundColor: colors.primary }]}
+          >
+            <Text style={{ color: mode === 'manual' ? '#FFF' : colors.textSecondary, fontWeight: '700' }}>
+              Cadastro Manual
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {/* Review screen after NFC-e parse */}
+      {parsedReceipt ? (
+        <ScrollView contentContainerStyle={styles.scroll}>
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+              NFC-e ({parsedReceipt.uf}) · {reviewItems.length} itens
+            </Text>
+            <Text style={[styles.storeTitle, { color: colors.textPrimary }]}>
+              {parsedReceipt.store.name}
+            </Text>
+            <Text style={[styles.bigTotal, { color: colors.primary }]}>
+              {formatBRL(parsedReceipt.totalAmount)}
+            </Text>
+          </View>
+
+          <Text style={[styles.subHeading, { color: colors.textSecondary }]}>
+            Conferência rápida (nomes limpos)
+          </Text>
+
+          {reviewItems.map((item, idx) => (
+            <View
+              key={`${item.normalizedKey}-${idx}`}
+              style={[styles.itemCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            >
+              <TextInput
+                value={item.canonicalName}
+                onChangeText={(text) => {
+                  const norm = normalizeProductName(text);
+                  setReviewItems((prev) =>
+                    prev.map((it, i) =>
+                      i === idx
+                        ? { ...it, canonicalName: text, normalizedKey: norm.normalizedKey }
+                        : it,
+                    ),
+                  );
+                }}
+                style={{ color: colors.textPrimary, fontWeight: '700', fontSize: 15 }}
+              />
+              <View style={styles.itemMeta}>
+                <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+                  {item.quantity} × {formatBRL(item.unitPrice)}
+                </Text>
+                <Text style={{ color: colors.textPrimary, fontWeight: '700' }}>
+                  {formatBRL(item.totalPrice)}
+                </Text>
+              </View>
+            </View>
+          ))}
+
+          <Pressable
+            onPress={handleConfirmParsedReceipt}
+            disabled={saving}
+            style={[styles.primaryBtn, { backgroundColor: colors.primary, opacity: saving ? 0.7 : 1 }]}
+          >
+            {saving ? (
+              <ActivityIndicator color="#FFF" />
+            ) : (
+              <Text style={styles.primaryBtnText}>Confirmar e Salvar Compra</Text>
+            )}
+          </Pressable>
+        </ScrollView>
+      ) : mode === 'qr' ? (
+        <ScrollView contentContainerStyle={styles.scroll}>
+          {parsing ? (
+            <View style={[styles.cameraPlaceholder, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <ActivityIndicator size="large" color={colors.primary} />
+              <Text style={{ color: colors.textPrimary, fontWeight: '700' }}>
+                Lendo nota fiscal na SEFAZ...
+              </Text>
+            </View>
+          ) : !permission?.granted ? (
+            <View style={[styles.cameraPlaceholder, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Ionicons name="camera-outline" size={40} color={colors.primary} />
+              <Text style={{ color: colors.textPrimary, fontWeight: '700', textAlign: 'center' }}>
+                Permita o acesso à câmera para escanear o QR Code da NFC-e
+              </Text>
+              <Pressable
+                onPress={requestPermission}
+                style={[styles.primaryBtn, { backgroundColor: colors.primary, paddingHorizontal: 20 }]}
+              >
+                <Text style={styles.primaryBtnText}>Permitir Câmera</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <View style={styles.cameraWrap}>
+              <CameraView
+                style={styles.camera}
+                facing="back"
+                barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+                onBarcodeScanned={
+                  scanned
+                    ? undefined
+                    : ({ data }) => {
+                        setScanned(true);
+                        void handleParseUrl(data);
+                      }
+                }
+              />
+              <View style={[styles.viewfinder, { borderColor: colors.primary }]} />
+            </View>
+          )}
+
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: '600' }}>
+              Ou cole a URL do QR Code da NFC-e:
+            </Text>
+            <TextInput
+              value={manualUrl}
+              onChangeText={setManualUrl}
+              placeholder="https://..."
+              autoCapitalize="none"
+              placeholderTextColor={colors.textSecondary}
+              style={[
+                styles.input,
+                { backgroundColor: colors.background, borderColor: colors.border, color: colors.textPrimary },
+              ]}
+            />
+            <Pressable
+              onPress={() => handleParseUrl(manualUrl)}
+              disabled={parsing || !manualUrl.trim()}
+              style={[
+                styles.primaryBtn,
+                { backgroundColor: colors.primary, opacity: parsing || !manualUrl.trim() ? 0.5 : 1 },
+              ]}
+            >
+              <Text style={styles.primaryBtnText}>Consultar NFC-e</Text>
+            </Pressable>
+          </View>
+        </ScrollView>
+      ) : (
+        <ScrollView contentContainerStyle={styles.scroll}>
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: '600' }}>
+              Mercado / Estabelecimento
+            </Text>
+            <TextInput
+              value={storeName}
+              onChangeText={setStoreName}
+              placeholder="Ex.: Mercado do Bairro"
+              placeholderTextColor={colors.textSecondary}
+              style={[
+                styles.input,
+                { backgroundColor: colors.background, borderColor: colors.border, color: colors.textPrimary },
+              ]}
+            />
+          </View>
+
+          {manualItems.map((row, idx) => (
+            <View
+              key={row.id}
+              style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            >
+              <Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: '600' }}>
+                Item {idx + 1}
+              </Text>
+              <TextInput
+                value={row.name}
+                onChangeText={(v) => updateManualRow(row.id, 'name', v)}
+                placeholder="Produto (ex.: Café Pilão 500g)"
+                placeholderTextColor={colors.textSecondary}
+                style={[
+                  styles.input,
+                  { backgroundColor: colors.background, borderColor: colors.border, color: colors.textPrimary },
+                ]}
+              />
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <TextInput
+                  value={row.qty}
+                  onChangeText={(v) => updateManualRow(row.id, 'qty', v)}
+                  placeholder="Qtd"
+                  keyboardType="decimal-pad"
+                  placeholderTextColor={colors.textSecondary}
+                  style={[
+                    styles.input,
+                    {
+                      flex: 1,
+                      backgroundColor: colors.background,
+                      borderColor: colors.border,
+                      color: colors.textPrimary,
+                    },
+                  ]}
+                />
+                <TextInput
+                  value={row.unitPrice}
+                  onChangeText={(v) => updateManualRow(row.id, 'unitPrice', v)}
+                  placeholder="Preço unit. (ex.: 18,90)"
+                  keyboardType="decimal-pad"
+                  placeholderTextColor={colors.textSecondary}
+                  style={[
+                    styles.input,
+                    {
+                      flex: 2,
+                      backgroundColor: colors.background,
+                      borderColor: colors.border,
+                      color: colors.textPrimary,
+                    },
+                  ]}
+                />
+              </View>
+            </View>
+          ))}
+
+          <Pressable
+            onPress={addManualItemRow}
+            style={[styles.secondaryBtn, { borderColor: colors.border, backgroundColor: colors.surface }]}
+          >
+            <Ionicons name="add" size={18} color={colors.primary} />
+            <Text style={{ color: colors.textPrimary, fontWeight: '700' }}>Adicionar outro item</Text>
+          </Pressable>
+
+          <Pressable
+            onPress={handleSaveManualReceipt}
+            disabled={saving}
+            style={[styles.primaryBtn, { backgroundColor: colors.primary, opacity: saving ? 0.7 : 1 }]}
+          >
+            {saving ? (
+              <ActivityIndicator color="#FFF" />
+            ) : (
+              <Text style={styles.primaryBtnText}>Salvar Compra Manual</Text>
+            )}
+          </Pressable>
+        </ScrollView>
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 16,
+  },
+  title: { fontSize: 20, fontWeight: '800' },
+  closeBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  segment: {
+    flexDirection: 'row',
+    marginHorizontal: 16,
+    marginBottom: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 4,
+  },
+  segmentBtn: { flex: 1, paddingVertical: 8, borderRadius: 10, alignItems: 'center' },
+  scroll: { padding: 16, gap: 14, paddingBottom: 40 },
+  cameraWrap: {
+    height: 290,
+    borderRadius: 20,
+    overflow: 'hidden',
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  camera: { width: '100%', height: '100%' },
+  viewfinder: {
+    position: 'absolute',
+    width: 200,
+    height: 200,
+    borderWidth: 3,
+    borderRadius: 20,
+  },
+  cameraPlaceholder: {
+    height: 240,
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 14,
+  },
+  card: { borderRadius: 16, borderWidth: 1, padding: 14, gap: 10 },
+  storeTitle: { fontSize: 18, fontWeight: '800' },
+  bigTotal: { fontSize: 24, fontWeight: '800' },
+  subHeading: { fontSize: 13, fontWeight: '700' },
+  itemCard: { borderRadius: 14, borderWidth: 1, padding: 12, gap: 6 },
+  itemMeta: { flexDirection: 'row', justifyContent: 'space-between' },
+  input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14 },
+  primaryBtn: { borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
+  primaryBtnText: { color: '#FFF', fontWeight: '800', fontSize: 15 },
+  secondaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingVertical: 12,
+  },
+});

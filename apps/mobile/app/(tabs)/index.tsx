@@ -1,0 +1,324 @@
+import React, { useCallback, useState } from 'react';
+import {
+  Alert,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { useAuth } from '../../src/contexts/AuthContext';
+import { api, type MonthlySummaryDTO } from '../../src/lib/api';
+import {
+  formatBRL,
+  formatDateBR,
+  formatMonthLabel,
+  getCurrentMonth,
+  shiftMonth,
+} from '../../src/lib/format';
+import { useTheme } from '../../src/theme/ThemeContext';
+
+export default function DashboardScreen() {
+  const { activeHousehold, logout } = useAuth();
+  const { colors, mode, toggleTheme } = useTheme();
+  const router = useRouter();
+
+  const [month, setMonth] = useState(getCurrentMonth());
+  const [summary, setSummary] = useState<MonthlySummaryDTO | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadSummary = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const data = await api.getSummary(month);
+      setSummary(data);
+    } catch (err) {
+      Alert.alert('Erro', err instanceof Error ? err.message : 'Falha ao carregar resumo');
+    } finally {
+      setRefreshing(false);
+    }
+  }, [month]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadSummary();
+    }, [loadSummary]),
+  );
+
+  function showInviteCode() {
+    if (!activeHousehold) return;
+    Alert.alert(
+      `Convite — ${activeHousehold.name}`,
+      `Compartilhe este código com quem mora com você:\n\n${activeHousehold.inviteCode}`,
+    );
+  }
+
+  const maxCategoryTotal = summary?.byCategory[0]?.total || 1;
+
+  return (
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={loadSummary}
+            tintColor={colors.primary}
+          />
+        }
+      >
+        {/* Top bar */}
+        <View style={styles.header}>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.houseTitle, { color: colors.textPrimary }]}>
+              {activeHousehold?.name ?? 'Hestia'}
+            </Text>
+            <Pressable onPress={showInviteCode} style={styles.inviteChip}>
+              <Ionicons name="key-outline" size={13} color={colors.primary} />
+              <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+                Convite: <Text style={{ color: colors.textPrimary, fontWeight: '700' }}>{activeHousehold?.inviteCode}</Text>
+              </Text>
+            </Pressable>
+          </View>
+
+          <View style={styles.headerActions}>
+            <Pressable
+              onPress={toggleTheme}
+              style={[styles.iconBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            >
+              <Ionicons name={mode === 'dark' ? 'sunny-outline' : 'moon-outline'} size={18} color={colors.textPrimary} />
+            </Pressable>
+            <Pressable
+              onPress={logout}
+              style={[styles.iconBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            >
+              <Ionicons name="log-out-outline" size={18} color={colors.textSecondary} />
+            </Pressable>
+          </View>
+        </View>
+
+        {/* Month switcher */}
+        <View style={[styles.monthBar, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Pressable onPress={() => setMonth((m) => shiftMonth(m, -1))} style={styles.monthArrow}>
+            <Ionicons name="chevron-back" size={20} color={colors.textPrimary} />
+          </Pressable>
+          <Text style={[styles.monthLabel, { color: colors.textPrimary }]}>
+            {formatMonthLabel(month)}
+          </Text>
+          <Pressable onPress={() => setMonth((m) => shiftMonth(m, 1))} style={styles.monthArrow}>
+            <Ionicons name="chevron-forward" size={20} color={colors.textPrimary} />
+          </Pressable>
+        </View>
+
+        {/* Summary hero card */}
+        <View style={[styles.heroCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text style={{ color: colors.textSecondary, fontSize: 13 }}>Total previsto no mês</Text>
+          <Text style={[styles.heroTotal, { color: colors.textPrimary }]}>
+            {formatBRL(summary?.totalPlanned ?? 0)}
+          </Text>
+
+          <View style={styles.metricsRow}>
+            <View style={[styles.metricBox, { backgroundColor: colors.background, borderColor: colors.border }]}>
+              <Text style={{ color: colors.textSecondary, fontSize: 12 }}>Pago</Text>
+              <Text style={[styles.metricValue, { color: colors.priceDown }]}>
+                {formatBRL(summary?.totalPaid ?? 0)}
+              </Text>
+            </View>
+            <View style={[styles.metricBox, { backgroundColor: colors.background, borderColor: colors.border }]}>
+              <Text style={{ color: colors.textSecondary, fontSize: 12 }}>Pendente</Text>
+              <Text style={[styles.metricValue, { color: colors.warning }]}>
+                {formatBRL(summary?.totalPending ?? 0)}
+              </Text>
+            </View>
+          </View>
+
+          {summary && summary.awaitingAmountCount > 0 ? (
+            <View style={[styles.alertStrip, { backgroundColor: `${colors.warning}1A`, borderColor: `${colors.warning}55` }]}>
+              <Ionicons name="alert-circle-outline" size={16} color={colors.warning} />
+              <Text style={{ color: colors.warning, fontSize: 12, fontWeight: '600' }}>
+                {summary.awaitingAmountCount} conta(s) variável(is) aguardando valor
+              </Text>
+            </View>
+          ) : null}
+        </View>
+
+        {/* Primary CTA: Scan NFC-e */}
+        <Pressable
+          onPress={() => router.push('/scan')}
+          style={({ pressed }) => [
+            styles.scanCta,
+            { backgroundColor: pressed ? colors.primaryHover : colors.primary },
+          ]}
+        >
+          <Ionicons name="qr-code-outline" size={24} color="#FFFFFF" />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.scanCtaTitle}>Escanear Nota Fiscal (NFC-e)</Text>
+            <Text style={styles.scanCtaSub}>Leia o QR Code ou cadastre sua compra manual</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color="#FFFFFF" />
+        </Pressable>
+
+        {/* Spending by category */}
+        <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Gastos por Categoria</Text>
+          {!summary || summary.byCategory.length === 0 ? (
+            <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
+              Nenhum gasto registrado neste mês ainda.
+            </Text>
+          ) : (
+            summary.byCategory.map((cat) => {
+              const pct = Math.max(6, Math.round((cat.total / maxCategoryTotal) * 100));
+              return (
+                <View key={cat.categoryId} style={styles.catRow}>
+                  <View style={styles.catHeader}>
+                    <View style={styles.catLabelWrap}>
+                      <View style={[styles.dot, { backgroundColor: cat.color }]} />
+                      <Text style={{ color: colors.textPrimary, fontWeight: '600' }}>{cat.name}</Text>
+                    </View>
+                    <Text style={{ color: colors.textPrimary, fontWeight: '700' }}>
+                      {formatBRL(cat.total)}
+                    </Text>
+                  </View>
+                  <View style={[styles.barTrack, { backgroundColor: colors.background }]}>
+                    <View style={[styles.barFill, { width: `${pct}%`, backgroundColor: cat.color }]} />
+                  </View>
+                </View>
+              );
+            })
+          )}
+        </View>
+
+        {/* Upcoming bills */}
+        <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Próximas Contas</Text>
+            <Pressable onPress={() => router.push('/(tabs)/bills')}>
+              <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 13 }}>Ver todas</Text>
+            </Pressable>
+          </View>
+
+          {!summary || summary.upcomingBills.length === 0 ? (
+            <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
+              Tudo em dia por aqui!
+            </Text>
+          ) : (
+            summary.upcomingBills.map((bill) => (
+              <Pressable
+                key={bill.id}
+                onPress={() => router.push('/(tabs)/bills')}
+                style={[styles.billRow, { borderTopColor: colors.border }]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.textPrimary, fontWeight: '600' }}>{bill.title}</Text>
+                  <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+                    Vence em {formatDateBR(bill.dueDate)} · {bill.category.name}
+                  </Text>
+                </View>
+                <Text
+                  style={{
+                    color: bill.status === 'AWAITING_AMOUNT' ? colors.warning : colors.textPrimary,
+                    fontWeight: '700',
+                    fontSize: 13,
+                  }}
+                >
+                  {formatBRL(bill.amount)}
+                </Text>
+              </Pressable>
+            ))
+          )}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  content: { padding: 16, gap: 16, paddingBottom: 32 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  houseTitle: { fontSize: 22, fontWeight: '800' },
+  inviteChip: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
+  headerActions: { flexDirection: 'row', gap: 8 },
+  iconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  monthBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+  },
+  monthArrow: { padding: 6 },
+  monthLabel: { fontSize: 15, fontWeight: '700' },
+  heroCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 18,
+    gap: 12,
+  },
+  heroTotal: { fontSize: 32, fontWeight: '800', letterSpacing: -0.5 },
+  metricsRow: { flexDirection: 'row', gap: 10 },
+  metricBox: {
+    flex: 1,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 12,
+    gap: 4,
+  },
+  metricValue: { fontSize: 16, fontWeight: '700' },
+  alertStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  scanCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 16,
+    borderRadius: 18,
+  },
+  scanCtaTitle: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
+  scanCtaSub: { color: '#FEE2E2', fontSize: 12, marginTop: 2 },
+  sectionCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 16,
+    gap: 12,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  sectionTitle: { fontSize: 16, fontWeight: '700' },
+  catRow: { gap: 6 },
+  catHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  catLabelWrap: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  barTrack: { height: 8, borderRadius: 4, overflow: 'hidden' },
+  barFill: { height: '100%', borderRadius: 4 },
+  billRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 10,
+    borderTopWidth: 1,
+    gap: 12,
+  },
+});
