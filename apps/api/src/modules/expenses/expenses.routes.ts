@@ -9,7 +9,10 @@ import {
 import { prisma } from '../../config/prisma.js';
 import { requireHousehold } from '../../lib/auth.js';
 import { AppError } from '../../lib/errors.js';
-import { getCurrentReferenceMonth } from '../recurring-bills/recurring-bills.service.js';
+import {
+  generateMonthlyBillsForHousehold,
+  getCurrentReferenceMonth,
+} from '../recurring-bills/recurring-bills.service.js';
 
 function getMonthDateRange(month: string): { start: Date; end: Date } {
   const [yearStr, monthStr] = month.split('-');
@@ -50,6 +53,9 @@ export async function expenseRoutes(app: FastifyInstance) {
     },
   }, async (request) => {
     const { month, status, categoryId } = request.query;
+    if (month) {
+      await generateMonthlyBillsForHousehold(request.householdId!, month);
+    }
     const range = month ? getMonthDateRange(month) : undefined;
 
     return prisma.expense.findMany({
@@ -86,6 +92,7 @@ export async function expenseRoutes(app: FastifyInstance) {
     },
   }, async (request) => {
     const month = request.query.month ?? getCurrentReferenceMonth();
+    await generateMonthlyBillsForHousehold(request.householdId!, month);
     const { start, end } = getMonthDateRange(month);
 
     const expenses = await prisma.expense.findMany({

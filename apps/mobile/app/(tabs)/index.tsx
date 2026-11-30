@@ -1,11 +1,13 @@
 import React, { useCallback, useState } from 'react';
 import {
   Alert,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -13,12 +15,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../src/contexts/AuthContext';
-import { api, type MonthlySummaryDTO } from '../../src/lib/api';
+import { api, type ExpenseDTO, type MonthlySummaryDTO } from '../../src/lib/api';
 import {
   formatBRL,
   formatDateBR,
   formatMonthLabel,
   getCurrentMonth,
+  parseMoneyInput,
   shiftMonth,
 } from '../../src/lib/format';
 import { useTheme } from '../../src/theme/ThemeContext';
@@ -32,6 +35,8 @@ export default function DashboardScreen() {
   const [summary, setSummary] = useState<MonthlySummaryDTO | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [variableBill, setVariableBill] = useState<ExpenseDTO | null>(null);
+  const [variableAmountText, setVariableAmountText] = useState('');
 
   const loadSummary = useCallback(async () => {
     setRefreshing(true);
@@ -56,6 +61,27 @@ export default function DashboardScreen() {
     await Clipboard.setStringAsync(activeHousehold.inviteCode);
     setCopiedCode(true);
     setTimeout(() => setCopiedCode(false), 2000);
+  }
+
+  async function handleSaveVariableAmount(andPay: boolean) {
+    if (!variableBill) return;
+    const val = parseMoneyInput(variableAmountText);
+    if (!val) {
+      Alert.alert('Valor inválido', 'Informe um valor maior que zero.');
+      return;
+    }
+    try {
+      if (andPay) {
+        await api.payExpense(variableBill.id, val);
+      } else {
+        await api.updateExpense(variableBill.id, { amount: val });
+      }
+      setVariableBill(null);
+      setVariableAmountText('');
+      void loadSummary();
+    } catch (err) {
+      Alert.alert('Erro', err instanceof Error ? err.message : 'Falha ao salvar valor');
+    }
   }
 
   const maxCategoryTotal = summary?.byCategory[0]?.total || 1;
@@ -223,7 +249,14 @@ export default function DashboardScreen() {
             summary.upcomingBills.map((bill) => (
               <Pressable
                 key={bill.id}
-                onPress={() => router.push('/(tabs)/bills')}
+                onPress={() => {
+                  if (bill.status === 'AWAITING_AMOUNT') {
+                    setVariableBill(bill);
+                    setVariableAmountText('');
+                  } else {
+                    router.push('/(tabs)/bills');
+                  }
+                }}
                 style={[styles.billRow, { borderTopColor: colors.border }]}
               >
                 <View style={{ flex: 1 }}>
@@ -232,20 +265,75 @@ export default function DashboardScreen() {
                     Vence em {formatDateBR(bill.dueDate)} · {bill.category.name}
                   </Text>
                 </View>
-                <Text
-                  style={{
-                    color: bill.status === 'AWAITING_AMOUNT' ? colors.warning : colors.textPrimary,
-                    fontWeight: '700',
-                    fontSize: 13,
-                  }}
-                >
-                  {formatBRL(bill.amount)}
-                </Text>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text
+                    style={{
+                      color: bill.status === 'AWAITING_AMOUNT' ? colors.warning : colors.textPrimary,
+                      fontWeight: '700',
+                      fontSize: 13,
+                    }}
+                  >
+                    {formatBRL(bill.amount)}
+                  </Text>
+                  {bill.status === 'AWAITING_AMOUNT' ? (
+                    <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '600' }}>
+                      Toque para informar
+                    </Text>
+                  ) : null}
+                </View>
               </Pressable>
             ))
           )}
         </View>
       </ScrollView>
+
+      {/* Quick modal for AWAITING_AMOUNT bill tapped from Dashboard */}
+      <Modal visible={!!variableBill} transparent animationType="fade">
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>
+              Informar valor — {variableBill?.title}
+            </Text>
+            <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+              Você pode apenas salvar o valor da fatura para pagar depois, ou já marcar como paga agora.
+            </Text>
+            <TextInput
+              value={variableAmountText}
+              onChangeText={setVariableAmountText}
+              placeholder="Ex.: 189,50"
+              keyboardType="decimal-pad"
+              placeholderTextColor={colors.textSecondary}
+              style={[
+                styles.modalInput,
+                { backgroundColor: colors.background, borderColor: colors.border, color: colors.textPrimary },
+              ]}
+            />
+            <View style={styles.modalBtnStack}>
+              <Pressable
+                onPress={() => handleSaveVariableAmount(false)}
+                style={[styles.modalSecondaryBtn, { borderColor: colors.border, backgroundColor: colors.background }]}
+              >
+                <Text style={{ color: colors.textPrimary, fontWeight: '700' }}>Apenas Salvar Valor</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => handleSaveVariableAmount(true)}
+                style={[styles.modalPrimaryBtn, { backgroundColor: colors.primary }]}
+              >
+                <Text style={{ color: '#FFF', fontWeight: '700' }}>Salvar e Pagar</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  setVariableBill(null);
+                  setVariableAmountText('');
+                }}
+                style={{ alignItems: 'center', paddingVertical: 6 }}
+              >
+                <Text style={{ color: colors.textSecondary, fontWeight: '600' }}>Cancelar</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -334,5 +422,32 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     borderTopWidth: 1,
     gap: 12,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  modalCard: { borderRadius: 20, borderWidth: 1, padding: 20, gap: 12 },
+  modalTitle: { fontSize: 18, fontWeight: '800' },
+  modalInput: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    fontSize: 15,
+  },
+  modalBtnStack: { gap: 8, marginTop: 4 },
+  modalSecondaryBtn: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  modalPrimaryBtn: {
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
   },
 });

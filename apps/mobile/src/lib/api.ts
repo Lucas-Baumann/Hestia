@@ -273,6 +273,16 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
+  updateRecurringBill: (
+    id: string,
+    body: Partial<CreateRecurringBillInput> & { active?: boolean },
+  ) =>
+    request<RecurringBillDTO>(`/recurring-bills/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+  deleteRecurringBill: (id: string) =>
+    request<void>(`/recurring-bills/${id}`, { method: 'DELETE' }),
   generateMonthlyBills: (referenceMonth?: string) =>
     request<{ referenceMonth: string; createdCount: number; skippedCount: number }>(
       '/recurring-bills/generate',
