@@ -13,12 +13,16 @@ import {
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+import { WebView, type WebViewMessageEvent, type WebViewProps } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
 import { normalizeProductName, type ParsedReceiptItem } from '@hestia/shared';
 import { api, ApiError, type ParsedNfceDTO } from '../src/lib/api';
 import { formatBRL, parseMoneyInput } from '../src/lib/format';
 import { useTheme } from '../src/theme/ThemeContext';
+
+const SefazWebView = WebView as unknown as React.ComponentType<
+  WebViewProps & { ref?: React.Ref<WebView> }
+>;
 
 interface ManualItemDraft {
   id: string;
@@ -515,7 +519,7 @@ export default function ScanScreen() {
           </View>
 
           {webViewUrl ? (
-            <WebView
+            <SefazWebView
               ref={webViewRef}
               source={{ uri: webViewUrl }}
               style={{ flex: 1 }}
