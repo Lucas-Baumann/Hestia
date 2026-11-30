@@ -304,6 +304,12 @@ export async function expenseRoutes(app: FastifyInstance) {
         await tx.receipt.deleteMany({
           where: { id: existing.receiptId, householdId: request.householdId! },
         });
+        await tx.product.deleteMany({
+          where: {
+            householdId: request.householdId!,
+            receiptItems: { none: {} },
+          },
+        });
       }
     });
     return reply.status(204).send();

@@ -307,6 +307,12 @@ export async function receiptRoutes(app: FastifyInstance) {
     await prisma.$transaction(async (tx) => {
       await tx.expense.deleteMany({ where: { receiptId: existing.id } });
       await tx.receipt.delete({ where: { id: existing.id } });
+      await tx.product.deleteMany({
+        where: {
+          householdId: request.householdId!,
+          receiptItems: { none: {} },
+        },
+      });
     });
 
     return reply.status(204).send();

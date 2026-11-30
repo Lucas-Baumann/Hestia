@@ -31,6 +31,7 @@ export async function productRoutes(app: FastifyInstance) {
     const products = await prisma.product.findMany({
       where: {
         householdId: request.householdId!,
+        receiptItems: { some: {} },
         ...(search
           ? {
               OR: [
