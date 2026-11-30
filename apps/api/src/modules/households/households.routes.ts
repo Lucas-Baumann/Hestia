@@ -76,10 +76,11 @@ export async function householdRoutes(app: FastifyInstance) {
       body: JoinHouseholdInputSchema,
     },
   }, async (request, reply) => {
-    const normalizedCode = request.body.inviteCode.trim().toUpperCase();
+    const rawCode = request.body.inviteCode.trim().toUpperCase().replace(/\s+/g, '');
+    const candidates = rawCode.startsWith('HST-') ? [rawCode] : [rawCode, `HST-${rawCode}`];
 
-    const household = await prisma.household.findUnique({
-      where: { inviteCode: normalizedCode },
+    const household = await prisma.household.findFirst({
+      where: { inviteCode: { in: candidates } },
     });
 
     if (!household) {
