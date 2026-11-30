@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
 import type {
   CreateExpenseInput,
   CreateReceiptInput,
@@ -7,6 +9,8 @@ import type {
 } from '@hestia/shared';
 
 const BASE_URL = (process.env.EXPO_PUBLIC_API_URL || 'http://192.168.1.91:3333').replace(/\/$/, '');
+const TOKEN_KEY = 'hestia_jwt_token';
+const HOUSEHOLD_KEY = 'hestia_household_id';
 
 export class ApiError extends Error {
   status: number;
@@ -19,25 +23,54 @@ export class ApiError extends Error {
   }
 }
 
-let authToken: string | null = null;
-let activeHouseholdId: string | null = null;
+interface HestiaGlobalCreds {
+  __hestiaAuthToken?: string | null;
+  __hestiaHouseholdId?: string | null;
+}
+
+const g = globalThis as unknown as HestiaGlobalCreds;
 
 export function setApiCredentials(token: string | null, householdId: string | null) {
-  authToken = token;
-  activeHouseholdId = householdId;
+  g.__hestiaAuthToken = token;
+  g.__hestiaHouseholdId = householdId;
+}
+
+async function readStoredValue(key: string): Promise<string | null> {
+  try {
+    if (Platform.OS === 'web') {
+      return typeof window !== 'undefined' ? window.localStorage.getItem(key) : null;
+    }
+    return await SecureStore.getItemAsync(key);
+  } catch {
+    return null;
+  }
+}
+
+async function ensureCredentialsLoaded(path: string) {
+  if (path.startsWith('/auth/login') || path.startsWith('/auth/register') || path.startsWith('/auth/check-email')) {
+    return;
+  }
+  if (!g.__hestiaAuthToken) {
+    g.__hestiaAuthToken = await readStoredValue(TOKEN_KEY);
+  }
+  if (!g.__hestiaHouseholdId) {
+    g.__hestiaHouseholdId = await readStoredValue(HOUSEHOLD_KEY);
+  }
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  await ensureCredentialsLoaded(path);
+
   const headers: Record<string, string> = {
     ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
     ...(init.headers as Record<string, string> | undefined),
   };
 
-  if (authToken) {
-    headers.Authorization = `Bearer ${authToken}`;
+  if (g.__hestiaAuthToken) {
+    headers.Authorization = `Bearer ${g.__hestiaAuthToken}`;
   }
-  if (activeHouseholdId) {
-    headers['x-household-id'] = activeHouseholdId;
+  if (g.__hestiaHouseholdId) {
+    headers['x-household-id'] = g.__hestiaHouseholdId;
   }
 
   let response: Response;
