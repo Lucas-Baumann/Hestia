@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="hestiaFlameLight" x1="32" y1="22" x2="32" y2="50" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#EF4444" />
+      <stop offset="1" stop-color="#DC2626" />
+    </linearGradient>
+  </defs>
+  <path d="M11 30L32 13L53 30" stroke="#0F172A" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M17 28V48C17 50.2 18.8 52 21 52H43C45.2 52 47 50.2 47 48V28" stroke="#0F172A" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.92" />
+  <path d="M32 24C32 24 24.5 31.2 24.5 37.8C24.5 42 27.9 45.5 32 45.5C36.1 45.5 39.5 42 39.5 37.8C39.5 34.8 37.8 32.1 36.2 30.2C35.8 32.8 34.2 34.3 32.8 34.4C34.1 31.3 33.6 27.3 32 24Z" fill="url(#hestiaFlameLight)" />
+</svg>
