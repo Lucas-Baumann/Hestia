@@ -61,6 +61,15 @@ export class NfceParserService {
     const parsed = adapter.parse(html, url);
 
     if (parsed.items.length === 0) {
+      const hasCaptcha = /g-recaptcha|cf-turnstile|componenteCloudflare|h-captcha|reCAPTCHA/i.test(html);
+      if (hasCaptcha) {
+        throw new AppError(
+          'O portal da SEFAZ deste estado exige verificação humana (CAPTCHA) para exibir os itens da nota. Use o cadastro manual ou a leitura assistida.',
+          422,
+          'NFCE_CAPTCHA_REQUIRED',
+        );
+      }
+
       throw new AppError(
         'Não foi possível extrair os itens desta NFC-e. Você pode cadastrar a compra manualmente.',
         422,

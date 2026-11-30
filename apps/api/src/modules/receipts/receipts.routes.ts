@@ -26,6 +26,21 @@ export async function receiptRoutes(app: FastifyInstance) {
     return nfceParserService.parseFromUrl(request.body.url);
   });
 
+  typedApp.post('/receipts/parse-html', {
+    preHandler: [requireHousehold],
+    schema: {
+      tags: ['Receipts'],
+      summary: 'Faz o parse do HTML já renderizado de uma NFC-e (usado quando a SEFAZ exige CAPTCHA no dispositivo)',
+      security: [{ bearerAuth: [] }],
+      body: z.object({
+        url: z.string().trim().url(),
+        html: z.string().min(50),
+      }),
+    },
+  }, async (request) => {
+    return nfceParserService.parseHtml(request.body.html, request.body.url);
+  });
+
   typedApp.post('/receipts', {
     preHandler: [requireHousehold],
     schema: {
