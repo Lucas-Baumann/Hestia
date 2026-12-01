@@ -1,0 +1,14 @@
+node_modules
+**/node_modules
+dist
+**/dist
+.git
+.gitignore
+.env
+**/.env
+apps/mobile
+apps/web
+assets
+docs
+*.log
+coverage
