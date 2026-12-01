@@ -227,7 +227,7 @@ export function PricesPage() {
                         }}
                         itemStyle={{ color: tooltipText }}
                         labelStyle={{ color: tickColor, fontWeight: 600 }}
-                        formatter={(value: number) => [formatCurrency(value), 'Preço unitário']}
+                        formatter={(value) => [formatCurrency(Number(value ?? 0)), 'Preço unitário']}
                         labelFormatter={(label, payload) => {
                           const store = payload?.[0]?.payload?.store;
                           return store ? `${label} · ${store}` : label;

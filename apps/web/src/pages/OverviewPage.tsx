@@ -233,8 +233,8 @@ export function OverviewPage({ month, onNavigate }: OverviewPageProps) {
                   }}
                   itemStyle={{ color: tooltipText }}
                   labelStyle={{ color: tickColor, fontWeight: 600 }}
-                  formatter={(value: number, name: string) => [
-                    formatCurrency(value),
+                  formatter={(value, name) => [
+                    formatCurrency(Number(value ?? 0)),
                     name === 'paid' ? 'Pago' : 'Pendente',
                   ]}
                 />
@@ -286,7 +286,7 @@ export function OverviewPage({ month, onNavigate }: OverviewPageProps) {
                       }}
                       itemStyle={{ color: tooltipText }}
                       labelStyle={{ color: tickColor, fontWeight: 600 }}
-                      formatter={(value: number) => formatCurrency(value)}
+                      formatter={(value) => formatCurrency(Number(value ?? 0))}
                     />
                   </PieChart>
                 </ResponsiveContainer>
