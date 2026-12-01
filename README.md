@@ -35,6 +35,42 @@ O **Hestia** (*inspirado em Héstia, deusa grega do lar e da chama da lareira*) 
 
 ---
 
+### Screenshots (Web + Mobile)
+
+#### Dashboard Web (`apps/web`)
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="./docs/screenshots/web-overview.png" alt="Hestia Web — Visão Geral" width="100%" /><br/>
+      <sub><strong>Visão Geral</strong> — KPIs mensais, gráficos Recharts e Modo Demo</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="./docs/screenshots/web-prices.png" alt="Hestia Web — Preços & Mercados" width="100%" /><br/>
+      <sub><strong>Preços & Mercados</strong> — Evolução de preço e comparativo por mercado</sub>
+    </td>
+  </tr>
+</table>
+
+#### App Mobile (`apps/mobile` — Android / iOS / Tablet)
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="./docs/screenshots/mobile-dashboard.png" alt="Hestia Mobile — Início" width="240" /><br/>
+      <sub><strong>Início</strong> — Resumo do mês e CTA Scanner NFC-e</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="./docs/screenshots/mobile-bills.png" alt="Hestia Mobile — Contas & Gastos" width="240" /><br/>
+      <sub><strong>Contas</strong> — Fixas/variáveis (Aguardando valor → Pago)</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="./docs/screenshots/mobile-prices.png" alt="Hestia Mobile — Preços & Mercados" width="240" /><br/>
+      <sub><strong>Preços</strong> — Menor preço e mercado mais barato</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
 ### Arquitetura do Ecossistema
 
 ```mermaid
