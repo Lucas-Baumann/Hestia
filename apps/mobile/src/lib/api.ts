@@ -8,9 +8,23 @@ import type {
   ParsedReceiptItem,
 } from '@hestia/shared';
 
-const BASE_URL = (process.env.EXPO_PUBLIC_API_URL || 'http://192.168.1.91:3333').replace(/\/$/, '');
+import {
+  DEMO_CATEGORIES,
+  DEMO_ME,
+  DEMO_PRODUCTS,
+  DEMO_RECEIPT_DETAILS,
+  DEMO_RECEIPTS,
+  DEMO_RECURRING_BILLS,
+  getDemoExpenses,
+  getDemoSummary,
+} from './demo-data';
+
+const BASE_URL = (
+  process.env.EXPO_PUBLIC_API_URL || 'https://hestia-api-mbgp.onrender.com'
+).replace(/\/$/, '');
 const TOKEN_KEY = 'hestia_jwt_token';
 const HOUSEHOLD_KEY = 'hestia_household_id';
+const DEMO_KEY = 'hestia_demo_mode';
 
 export class ApiError extends Error {
   status: number;
@@ -26,9 +40,18 @@ export class ApiError extends Error {
 interface HestiaGlobalCreds {
   __hestiaAuthToken?: string | null;
   __hestiaHouseholdId?: string | null;
+  __hestiaDemoMode?: boolean;
 }
 
 const g = globalThis as unknown as HestiaGlobalCreds;
+
+export function setApiDemoMode(enabled: boolean) {
+  g.__hestiaDemoMode = enabled;
+}
+
+export function isApiDemoMode(): boolean {
+  return Boolean(g.__hestiaDemoMode);
+}
 
 export function setApiCredentials(token: string | null, householdId: string | null) {
   g.__hestiaAuthToken = token;
@@ -282,7 +305,10 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
-  me: () => request<MeResponseDTO>('/auth/me'),
+  me: async () => {
+    if (g.__hestiaDemoMode) return DEMO_ME;
+    return request<MeResponseDTO>('/auth/me');
+  },
 
   // Households
   createHousehold: (name: string) =>
@@ -300,45 +326,117 @@ export const api = {
     ),
 
   // Categories
-  listCategories: () => request<CategoryDTO[]>('/categories'),
+  listCategories: async () => {
+    if (g.__hestiaDemoMode) return DEMO_CATEGORIES;
+    return request<CategoryDTO[]>('/categories');
+  },
 
   // Recurring Bills
-  listRecurringBills: () => request<RecurringBillDTO[]>('/recurring-bills'),
-  createRecurringBill: (body: CreateRecurringBillInput) =>
-    request<RecurringBillDTO>('/recurring-bills', {
+  listRecurringBills: async () => {
+    if (g.__hestiaDemoMode) return DEMO_RECURRING_BILLS;
+    return request<RecurringBillDTO[]>('/recurring-bills');
+  },
+  createRecurringBill: async (body: CreateRecurringBillInput) => {
+    if (g.__hestiaDemoMode) {
+      const cat = DEMO_CATEGORIES.find((c) => c.id === body.categoryId) ?? DEMO_CATEGORIES[0]!;
+      const created: RecurringBillDTO = {
+        id: `rec-demo-${Date.now()}`,
+        categoryId: cat.id,
+        name: body.name,
+        dueDay: body.dueDay,
+        isVariableAmount: body.isVariableAmount,
+        defaultAmount: body.defaultAmount ? body.defaultAmount.toFixed(2) : null,
+        active: true,
+        category: cat,
+      };
+      DEMO_RECURRING_BILLS.push(created);
+      return created;
+    }
+    return request<RecurringBillDTO>('/recurring-bills', {
       method: 'POST',
       body: JSON.stringify(body),
-    }),
-  updateRecurringBill: (
+    });
+  },
+  updateRecurringBill: async (
     id: string,
     body: Partial<CreateRecurringBillInput> & { active?: boolean },
-  ) =>
-    request<RecurringBillDTO>(`/recurring-bills/${id}`, {
+  ) => {
+    if (g.__hestiaDemoMode) {
+      const target = DEMO_RECURRING_BILLS.find((b) => b.id === id);
+      if (target) {
+        if (body.name) target.name = body.name;
+        if (body.dueDay) target.dueDay = body.dueDay;
+        if (body.isVariableAmount !== undefined) target.isVariableAmount = body.isVariableAmount;
+        if (body.defaultAmount !== undefined) {
+          target.defaultAmount = body.defaultAmount ? body.defaultAmount.toFixed(2) : null;
+        }
+        return { ...target };
+      }
+    }
+    return request<RecurringBillDTO>(`/recurring-bills/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
-    }),
-  deleteRecurringBill: (id: string) =>
-    request<void>(`/recurring-bills/${id}`, { method: 'DELETE' }),
-  generateMonthlyBills: (referenceMonth?: string) =>
-    request<{ referenceMonth: string; createdCount: number; skippedCount: number }>(
+    });
+  },
+  deleteRecurringBill: async (id: string) => {
+    if (g.__hestiaDemoMode) {
+      const idx = DEMO_RECURRING_BILLS.findIndex((b) => b.id === id);
+      if (idx >= 0) DEMO_RECURRING_BILLS.splice(idx, 1);
+      return;
+    }
+    return request<void>(`/recurring-bills/${id}`, { method: 'DELETE' });
+  },
+  generateMonthlyBills: async (referenceMonth?: string) => {
+    if (g.__hestiaDemoMode) {
+      return { referenceMonth: referenceMonth ?? '2026-12', createdCount: 0, skippedCount: 4 };
+    }
+    return request<{ referenceMonth: string; createdCount: number; skippedCount: number }>(
       '/recurring-bills/generate',
       {
         method: 'POST',
         body: JSON.stringify(referenceMonth ? { referenceMonth } : {}),
       },
-    ),
+    );
+  },
 
   // Expenses
-  getSummary: (month: string) =>
-    request<MonthlySummaryDTO>(`/expenses/summary?month=${encodeURIComponent(month)}`),
-  listExpenses: (month: string) =>
-    request<ExpenseDTO[]>(`/expenses?month=${encodeURIComponent(month)}`),
-  createExpense: (body: CreateExpenseInput) =>
-    request<ExpenseDTO>('/expenses', {
+  getSummary: async (month: string) => {
+    if (g.__hestiaDemoMode) return getDemoSummary(month);
+    return request<MonthlySummaryDTO>(`/expenses/summary?month=${encodeURIComponent(month)}`);
+  },
+  listExpenses: async (month: string) => {
+    if (g.__hestiaDemoMode) return [...getDemoExpenses(month)];
+    return request<ExpenseDTO[]>(`/expenses?month=${encodeURIComponent(month)}`);
+  },
+  createExpense: async (body: CreateExpenseInput) => {
+    if (g.__hestiaDemoMode) {
+      const due = new Date(body.dueDate);
+      const month = `${due.getUTCFullYear()}-${String(due.getUTCMonth() + 1).padStart(2, '0')}`;
+      const list = getDemoExpenses(month);
+      const cat = DEMO_CATEGORIES.find((c) => c.id === body.categoryId) ?? DEMO_CATEGORIES[0]!;
+      const created: ExpenseDTO = {
+        id: `exp-demo-${Date.now()}`,
+        categoryId: cat.id,
+        recurringBillId: null,
+        receiptId: null,
+        title: body.title,
+        amount: body.amount ? body.amount.toFixed(2) : null,
+        dueDate: due.toISOString(),
+        paidAt: null,
+        status: body.amount ? 'PENDING' : 'AWAITING_AMOUNT',
+        category: cat,
+        createdByUser: { id: 'demo-user-1', name: 'Lucas' },
+        paidByUser: null,
+      };
+      list.unshift(created);
+      return created;
+    }
+    return request<ExpenseDTO>('/expenses', {
       method: 'POST',
       body: JSON.stringify(body),
-    }),
-  updateExpense: (
+    });
+  },
+  updateExpense: async (
     id: string,
     body: {
       categoryId?: string;
@@ -347,18 +445,54 @@ export const api = {
       dueDate?: Date;
       status?: ExpenseStatus;
     },
-  ) =>
-    request<ExpenseDTO>(`/expenses/${id}`, {
+  ) => {
+    if (g.__hestiaDemoMode) {
+      const month = id.match(/^exp-(\d{4}-\d{2})-/)?.[1] ?? '2026-12';
+      const target = getDemoExpenses(month).find((e) => e.id === id);
+      if (target) {
+        if (body.title) target.title = body.title;
+        if (body.amount !== undefined) {
+          target.amount = body.amount !== null ? body.amount.toFixed(2) : null;
+          if (target.status === 'AWAITING_AMOUNT' && body.amount !== null) {
+            target.status = 'PENDING';
+          }
+        }
+        if (body.status) target.status = body.status;
+        return { ...target };
+      }
+    }
+    return request<ExpenseDTO>(`/expenses/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
-    }),
-  payExpense: (id: string, amount?: number) =>
-    request<ExpenseDTO>(`/expenses/${id}/pay`, {
+    });
+  },
+  payExpense: async (id: string, amount?: number) => {
+    if (g.__hestiaDemoMode) {
+      const month = id.match(/^exp-(\d{4}-\d{2})-/)?.[1] ?? '2026-12';
+      const target = getDemoExpenses(month).find((e) => e.id === id);
+      if (target) {
+        if (amount !== undefined) target.amount = amount.toFixed(2);
+        target.status = 'PAID';
+        target.paidAt = new Date().toISOString();
+        target.paidByUser = { id: 'demo-user-1', name: 'Lucas' };
+        return { ...target };
+      }
+    }
+    return request<ExpenseDTO>(`/expenses/${id}/pay`, {
       method: 'PATCH',
       body: JSON.stringify(amount !== undefined ? { amount } : {}),
-    }),
-  deleteExpense: (id: string) =>
-    request<void>(`/expenses/${id}`, { method: 'DELETE' }),
+    });
+  },
+  deleteExpense: async (id: string) => {
+    if (g.__hestiaDemoMode) {
+      const month = id.match(/^exp-(\d{4}-\d{2})-/)?.[1] ?? '2026-12';
+      const list = getDemoExpenses(month);
+      const idx = list.findIndex((e) => e.id === id);
+      if (idx >= 0) list.splice(idx, 1);
+      return;
+    }
+    return request<void>(`/expenses/${id}`, { method: 'DELETE' });
+  },
 
   // Receipts & NFC-e
   parseNfce: (url: string) =>
@@ -371,26 +505,93 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ url, html }),
     }),
-  createReceipt: (body: CreateReceiptInput) =>
-    request<ReceiptDetailDTO>('/receipts', {
+  createReceipt: async (body: CreateReceiptInput) => {
+    if (g.__hestiaDemoMode) {
+      const id = `rec-demo-${Date.now()}`;
+      const created: ReceiptListItemDTO = {
+        id,
+        purchasedAt: new Date(body.purchasedAt).toISOString(),
+        totalAmount: body.totalAmount,
+        source: body.source,
+        itemsCount: body.items.length,
+        createdByUser: { id: 'demo-user-1', name: 'Lucas' },
+        store: { id: `store-${Date.now()}`, name: body.storeName, cnpj: body.storeCnpj ?? null },
+      };
+      DEMO_RECEIPTS.unshift(created);
+      const detail: ReceiptDetailDTO = {
+        id,
+        purchasedAt: created.purchasedAt,
+        totalAmount: created.totalAmount,
+        source: created.source,
+        nfceUrl: body.nfceUrl ?? null,
+        store: created.store,
+        items: body.items.map((it, i) => ({
+          id: `item-${i}`,
+          productId: 'prod-cafe',
+          canonicalName: it.canonicalName,
+          unit: it.unit ?? null,
+          rawName: it.rawName,
+          quantity: it.quantity,
+          unitPrice: it.unitPrice,
+          totalPrice: it.totalPrice,
+        })),
+      };
+      DEMO_RECEIPT_DETAILS[id] = detail;
+      return detail;
+    }
+    return request<ReceiptDetailDTO>('/receipts', {
       method: 'POST',
       body: JSON.stringify(body),
-    }),
-  listReceipts: () => request<ReceiptListItemDTO[]>('/receipts?limit=50'),
-  getReceipt: (id: string) => request<ReceiptDetailDTO>(`/receipts/${id}`),
-  deleteReceipt: (id: string) =>
-    request<void>(`/receipts/${id}`, { method: 'DELETE' }),
+    });
+  },
+  listReceipts: async () => {
+    if (g.__hestiaDemoMode) return [...DEMO_RECEIPTS];
+    return request<ReceiptListItemDTO[]>('/receipts?limit=50');
+  },
+  getReceipt: async (id: string) => {
+    if (g.__hestiaDemoMode) {
+      return DEMO_RECEIPT_DETAILS[id] ?? DEMO_RECEIPT_DETAILS['rec-demo-1']!;
+    }
+    return request<ReceiptDetailDTO>(`/receipts/${id}`);
+  },
+  deleteReceipt: async (id: string) => {
+    if (g.__hestiaDemoMode) {
+      const idx = DEMO_RECEIPTS.findIndex((r) => r.id === id);
+      if (idx >= 0) DEMO_RECEIPTS.splice(idx, 1);
+      return;
+    }
+    return request<void>(`/receipts/${id}`, { method: 'DELETE' });
+  },
 
   // Products & Prices
-  listProductPrices: (search?: string) =>
-    request<ProductPriceItemDTO[]>(
+  listProductPrices: async (search?: string) => {
+    if (g.__hestiaDemoMode) {
+      const q = search?.trim().toLowerCase();
+      return q
+        ? DEMO_PRODUCTS.filter((p) => p.canonicalName.toLowerCase().includes(q))
+        : DEMO_PRODUCTS;
+    }
+    return request<ProductPriceItemDTO[]>(
       `/products/prices${search ? `?search=${encodeURIComponent(search)}` : ''}`,
-    ),
-  getProductPriceDetail: (id: string) =>
-    request<ProductPriceDetailDTO>(`/products/${id}/prices`),
-  renameProduct: (id: string, canonicalName: string) =>
-    request<{ id: string; canonicalName: string }>(`/products/${id}`, {
+    );
+  },
+  getProductPriceDetail: async (id: string) => {
+    if (g.__hestiaDemoMode) {
+      return DEMO_PRODUCTS.find((p) => p.id === id) ?? DEMO_PRODUCTS[0]!;
+    }
+    return request<ProductPriceDetailDTO>(`/products/${id}/prices`);
+  },
+  renameProduct: async (id: string, canonicalName: string) => {
+    if (g.__hestiaDemoMode) {
+      const found = DEMO_PRODUCTS.find((p) => p.id === id);
+      if (found) found.canonicalName = canonicalName;
+      return { id, canonicalName };
+    }
+    return request<{ id: string; canonicalName: string }>(`/products/${id}`, {
       method: 'PATCH',
       body: JSON.stringify({ canonicalName }),
-    }),
+    });
+  },
 };
+
+export { DEMO_KEY };

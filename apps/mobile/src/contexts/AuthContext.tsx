@@ -3,10 +3,13 @@ import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import {
   api,
+  DEMO_KEY,
   setApiCredentials,
+  setApiDemoMode,
   type HouseholdSummaryDTO,
   type UserDTO,
 } from '../lib/api';
+import { DEMO_ME } from '../lib/demo-data';
 
 const TOKEN_KEY = 'hestia_jwt_token';
 const HOUSEHOLD_KEY = 'hestia_household_id';
@@ -36,11 +39,13 @@ async function deleteStored(key: string): Promise<void> {
 
 interface AuthContextValue {
   isLoading: boolean;
+  isDemo: boolean;
   user: UserDTO | null;
   households: HouseholdSummaryDTO[];
   activeHousehold: HouseholdSummaryDTO | null;
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
+  enterDemoMode: () => Promise<void>;
   logout: () => Promise<void>;
   refreshMe: () => Promise<void>;
   createHousehold: (name: string) => Promise<void>;
@@ -52,6 +57,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
+  const [isDemo, setIsDemo] = useState(false);
   const [user, setUser] = useState<UserDTO | null>(null);
   const [households, setHouseholds] = useState<HouseholdSummaryDTO[]>([]);
   const [activeHousehold, setActiveHousehold] = useState<HouseholdSummaryDTO | null>(null);
@@ -82,6 +88,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let mounted = true;
     (async () => {
       try {
+        const storedDemo = await getStored(DEMO_KEY);
+        if (storedDemo === 'true') {
+          setApiDemoMode(true);
+          setIsDemo(true);
+          setUser({
+            id: DEMO_ME.id,
+            name: DEMO_ME.name,
+            email: DEMO_ME.email,
+            createdAt: DEMO_ME.createdAt,
+          });
+          setHouseholds(DEMO_ME.households);
+          setActiveHousehold(DEMO_ME.households[0] ?? null);
+          return;
+        }
         const token = await getStored(TOKEN_KEY);
         if (token) {
           await hydrateSession(token);
@@ -89,6 +109,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } catch {
         await deleteStored(TOKEN_KEY);
         await deleteStored(HOUSEHOLD_KEY);
+        await deleteStored(DEMO_KEY);
+        setApiDemoMode(false);
         setApiCredentials(null, null);
       } finally {
         if (mounted) setIsLoading(false);
@@ -118,9 +140,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [hydrateSession],
   );
 
+  const enterDemoMode = useCallback(async () => {
+    await setStored(DEMO_KEY, 'true');
+    setApiDemoMode(true);
+    setIsDemo(true);
+    setUser({
+      id: DEMO_ME.id,
+      name: DEMO_ME.name,
+      email: DEMO_ME.email,
+      createdAt: DEMO_ME.createdAt,
+    });
+    setHouseholds(DEMO_ME.households);
+    setActiveHousehold(DEMO_ME.households[0] ?? null);
+  }, []);
+
   const logout = useCallback(async () => {
     await deleteStored(TOKEN_KEY);
     await deleteStored(HOUSEHOLD_KEY);
+    await deleteStored(DEMO_KEY);
+    setApiDemoMode(false);
+    setIsDemo(false);
     setApiCredentials(null, null);
     setUser(null);
     setHouseholds([]);
@@ -168,11 +207,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     <AuthContext.Provider
       value={{
         isLoading,
+        isDemo,
         user,
         households,
         activeHousehold,
         login,
         register,
+        enterDemoMode,
         logout,
         refreshMe,
         createHousehold,

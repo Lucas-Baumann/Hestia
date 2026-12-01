@@ -28,7 +28,7 @@ import {
 import { useTheme } from '../../src/theme/ThemeContext';
 
 export default function DashboardScreen() {
-  const { activeHousehold, logout } = useAuth();
+  const { activeHousehold, isDemo, logout } = useAuth();
   const { colors, mode, toggleTheme } = useTheme();
   const { isTablet, contentContainer, modalContainer } = useResponsiveLayout();
   const router = useRouter();
@@ -142,6 +142,21 @@ export default function DashboardScreen() {
             </Pressable>
           </View>
         </View>
+
+        {/* Demo Mode banner */}
+        {isDemo ? (
+          <View
+            style={[
+              styles.alertStrip,
+              { backgroundColor: `${colors.primary}18`, borderColor: `${colors.primary}55` },
+            ]}
+          >
+            <Ionicons name="sparkles-outline" size={16} color={colors.primary} />
+            <Text style={{ color: colors.textPrimary, fontSize: 12, fontWeight: '600', flex: 1 }}>
+              Modo Demo ativo — dados fictícios para demonstração
+            </Text>
+          </View>
+        ) : null}
 
         {/* Month switcher */}
         <View style={[styles.monthBar, { backgroundColor: colors.surface, borderColor: colors.border }]}>

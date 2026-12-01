@@ -19,7 +19,7 @@ import { useResponsiveLayout } from '../../src/hooks/useResponsiveLayout';
 import { useTheme } from '../../src/theme/ThemeContext';
 
 export default function LoginScreen() {
-  const { login } = useAuth();
+  const { login, enterDemoMode } = useAuth();
   const { colors } = useTheme();
   const { formContainer } = useResponsiveLayout();
 
@@ -132,6 +132,22 @@ export default function LoginScreen() {
                 <Text style={styles.buttonText}>Entrar</Text>
               )}
             </Pressable>
+
+            <Pressable
+              onPress={() => void enterDemoMode()}
+              style={({ pressed }) => [
+                styles.demoButton,
+                {
+                  borderColor: `${colors.primary}66`,
+                  backgroundColor: pressed ? `${colors.primary}22` : `${colors.primary}12`,
+                },
+              ]}
+            >
+              <Ionicons name="sparkles-outline" size={16} color={colors.primary} />
+              <Text style={{ color: colors.textPrimary, fontSize: 14, fontWeight: '700' }}>
+                Explorar Modo Demo
+              </Text>
+            </Pressable>
           </View>
 
           <View style={styles.footer}>
@@ -199,6 +215,15 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '700',
+  },
+  demoButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingVertical: 12,
   },
   footer: {
     flexDirection: 'row',
