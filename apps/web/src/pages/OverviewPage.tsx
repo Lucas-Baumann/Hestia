@@ -16,6 +16,7 @@ import { api, type MonthlySummaryDTO, type ReceiptListItemDTO } from '../lib/api
 import {
   formatCurrency,
   formatDateShort,
+  formatMonthLabel,
   formatMonthShort,
   shiftMonth,
 } from '../lib/format';
@@ -24,6 +25,7 @@ import { useTheme } from '../contexts/ThemeContext';
 
 interface OverviewPageProps {
   month: string;
+  onSelectMonth: (month: string) => void;
   onNavigate: (tab: 'bills' | 'prices' | 'receipts') => void;
 }
 
@@ -35,7 +37,7 @@ interface MonthTrendPoint {
   total: number;
 }
 
-export function OverviewPage({ month, onNavigate }: OverviewPageProps) {
+export function OverviewPage({ month, onSelectMonth, onNavigate }: OverviewPageProps) {
   const { isDark } = useTheme();
   const [summary, setSummary] = useState<MonthlySummaryDTO | null>(null);
   const [trend, setTrend] = useState<MonthTrendPoint[]>([]);
@@ -190,7 +192,7 @@ export function OverviewPage({ month, onNavigate }: OverviewPageProps) {
             <div>
               <h2 className="text-sm font-semibold">Evolução de Gastos (6 meses)</h2>
               <p className="text-xs text-[var(--h-text-secondary)]">
-                Comparativo mensal entre valor pago e pendente
+                Últimos 6 meses até {formatMonthLabel(month)} · Clique em uma barra para abrir o mês
               </p>
             </div>
             <div className="flex items-center gap-3 text-xs text-[var(--h-text-secondary)]">
@@ -207,7 +209,20 @@ export function OverviewPage({ month, onNavigate }: OverviewPageProps) {
 
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={trend} barGap={4}>
+              <BarChart
+                data={trend}
+                barGap={4}
+                onClick={(state) => {
+                  const idx =
+                    typeof state?.activeTooltipIndex === 'number'
+                      ? state.activeTooltipIndex
+                      : -1;
+                  const clicked = idx >= 0 ? trend[idx] : undefined;
+                  if (clicked?.month && clicked.month !== month) {
+                    onSelectMonth(clicked.month);
+                  }
+                }}
+              >
                 <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
                 <XAxis
                   dataKey="label"
@@ -223,7 +238,7 @@ export function OverviewPage({ month, onNavigate }: OverviewPageProps) {
                   width={62}
                 />
                 <Tooltip
-                  cursor={{ fill: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.04)' }}
+                  cursor={{ fill: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(15,23,42,0.05)' }}
                   contentStyle={{
                     backgroundColor: tooltipBg,
                     borderColor: tooltipBorder,
@@ -238,8 +253,52 @@ export function OverviewPage({ month, onNavigate }: OverviewPageProps) {
                     name === 'paid' ? 'Pago' : 'Pendente',
                   ]}
                 />
-                <Bar dataKey="paid" stackId="a" fill="#DC2626" radius={[0, 0, 4, 4]} />
-                <Bar dataKey="pending" stackId="a" fill="#F59E0B" radius={[6, 6, 0, 0]} />
+                <Bar
+                  dataKey="paid"
+                  stackId="a"
+                  fill="#DC2626"
+                  radius={[0, 0, 4, 4]}
+                  className="cursor-pointer"
+                  onClick={(barData) => {
+                    const targetMonth = (barData as unknown as { payload?: MonthTrendPoint })
+                      ?.payload?.month;
+                    if (targetMonth && targetMonth !== month) {
+                      onSelectMonth(targetMonth);
+                    }
+                  }}
+                >
+                  {trend.map((entry) => (
+                    <Cell
+                      key={`paid-${entry.month}`}
+                      fill="#DC2626"
+                      fillOpacity={entry.month === month ? 1 : 0.65}
+                      className="cursor-pointer"
+                    />
+                  ))}
+                </Bar>
+                <Bar
+                  dataKey="pending"
+                  stackId="a"
+                  fill="#F59E0B"
+                  radius={[6, 6, 0, 0]}
+                  className="cursor-pointer"
+                  onClick={(barData) => {
+                    const targetMonth = (barData as unknown as { payload?: MonthTrendPoint })
+                      ?.payload?.month;
+                    if (targetMonth && targetMonth !== month) {
+                      onSelectMonth(targetMonth);
+                    }
+                  }}
+                >
+                  {trend.map((entry) => (
+                    <Cell
+                      key={`pending-${entry.month}`}
+                      fill="#F59E0B"
+                      fillOpacity={entry.month === month ? 1 : 0.65}
+                      className="cursor-pointer"
+                    />
+                  ))}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>

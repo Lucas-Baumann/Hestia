@@ -1,8 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import {
   Check,
-  ChevronLeft,
-  ChevronRight,
   Copy,
   History,
   LayoutDashboard,
@@ -16,12 +14,13 @@ import {
 import { useAuth } from './contexts/AuthContext';
 import { useTheme } from './contexts/ThemeContext';
 import { HestiaLogo } from './components/HestiaLogo';
+import { MonthYearPicker } from './components/MonthYearPicker';
 import { LoginPage } from './pages/LoginPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { BillsPage } from './pages/BillsPage';
 import { PricesPage } from './pages/PricesPage';
 import { ReceiptsPage } from './pages/ReceiptsPage';
-import { formatMonthLabel, getCurrentMonth, shiftMonth } from './lib/format';
+import { getCurrentMonth } from './lib/format';
 import { api } from './lib/api';
 
 type TabKey = 'overview' | 'bills' | 'prices' | 'receipts';
@@ -306,32 +305,18 @@ export function App() {
           </div>
 
           {(tab === 'overview' || tab === 'bills') && (
-            <div className="inline-flex items-center gap-2 p-1 rounded-xl border border-[var(--h-border)] bg-[var(--h-surface)] self-start">
-              <button
-                type="button"
-                onClick={() => setMonth((m) => shiftMonth(m, -1))}
-                className="p-1.5 rounded-lg hover:bg-[var(--h-elevated)] text-[var(--h-text-secondary)] hover:text-[var(--h-text-primary)] cursor-pointer transition"
-                aria-label="Mês anterior"
-              >
-                <ChevronLeft size={16} />
-              </button>
-              <span className="text-xs font-semibold min-w-32 text-center">
-                {formatMonthLabel(month)}
-              </span>
-              <button
-                type="button"
-                onClick={() => setMonth((m) => shiftMonth(m, 1))}
-                className="p-1.5 rounded-lg hover:bg-[var(--h-elevated)] text-[var(--h-text-secondary)] hover:text-[var(--h-text-primary)] cursor-pointer transition"
-                aria-label="Próximo mês"
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
+            <MonthYearPicker value={month} onChange={setMonth} />
           )}
         </header>
 
         {/* Active View */}
-        {tab === 'overview' && <OverviewPage month={month} onNavigate={(t) => setTab(t)} />}
+        {tab === 'overview' && (
+          <OverviewPage
+            month={month}
+            onSelectMonth={setMonth}
+            onNavigate={(t) => setTab(t)}
+          />
+        )}
         {tab === 'bills' && <BillsPage month={month} />}
         {tab === 'prices' && <PricesPage />}
         {tab === 'receipts' && <ReceiptsPage />}
