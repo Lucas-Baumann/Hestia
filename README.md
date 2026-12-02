@@ -2,135 +2,147 @@
   <img src="./assets/brand/hestia-mark-crimson.svg" alt="Hestia Logo" width="84" />
   <h1>Hestia</h1>
   <p>
-    <strong>Gestão financeira doméstica compartilhada, leitura de notas fiscais (NFC-e) e inteligência de preços para casais e famílias.</strong><br/>
-    <em>Shared household finance, Brazilian NFC-e receipt parsing, and grocery price intelligence for couples and families.</em>
+    <strong>Gestão financeira doméstica compartilhada, leitura de notas fiscais (NFC-e), leitor de boletos, lista de compras offline e inteligência de preços para casais e famílias.</strong>
   </p>
 
   <p>
-    <a href="https://hestia-coral.vercel.app/"><strong>Live Demo (Web Dashboard)</strong></a> ·
-    <a href="https://github.com/Lucas-Baumann/Hestia/releases/download/v1.0.0-demo/hestia-demo.apk"><strong>Download Android Demo APK</strong></a> ·
-    <a href="https://hestia-api-mbgp.onrender.com/docs"><strong>Swagger / OpenAPI Docs</strong></a> ·
-    <a href="./docs/deploy.md"><strong>Deploy Guide</strong></a> ·
-    <a href="./docs/brand-guidelines.md"><strong>Brand Guidelines</strong></a>
+    <a href="https://hestia-coral.vercel.app/"><strong>Live Demo (Web)</strong></a> ·
+    <a href="https://github.com/Lucas-Baumann/Hestia/releases/download/v1.0.0/hestia-v1.0.0.apk"><strong>APK Oficial (Android)</strong></a> ·
+    <a href="https://github.com/Lucas-Baumann/Hestia/releases/download/v1.0.0-demo/hestia-demo.apk"><strong>APK Demo (Sem Login)</strong></a> ·
+    <a href="https://hestia-api-mbgp.onrender.com/docs"><strong>Swagger / OpenAPI</strong></a> ·
+    <a href="./docs/deploy.md"><strong>Guia de Deploy</strong></a>
   </p>
 
   <p>
-    <a href="#-português-pt-br">Português (PT-BR)</a> ·
-    <a href="#-english-en">English (EN)</a>
+    🇧🇷 <strong>Português (PT-BR)</strong> · <a href="./README.en.md">🇺🇸 Read in English</a>
   </p>
 </div>
 
 ---
 
-## 🇧🇷 Português (PT-BR)
-
-### Visão Geral
+## Visão Geral
 
 O **Hestia** (*inspirado em Héstia, deusa grega do lar e da chama da lareira*) é um ecossistema **Fullstack + Mobile** (API REST + App Mobile + Dashboard Web) criado para casais e famílias centralizarem:
 
-1. **Contas da casa compartilhadas:** contas recorrentes de valor **fixo** (ex.: Aluguel, Internet) e de valor **variável** (ex.: Água, Luz — geradas automaticamente todo mês como *Aguardando valor*), além de despesas avulsas, com registro de quem adicionou e quem pagou.
-2. **Compras de mercado e farmácia via NFC-e:** leitura do **QR Code da NFC-e** (multi-estado, com **WebView assistida** para portais da SEFAZ que exigem CAPTCHA, como MG) ou cadastro manual, com tag de categoria (*Mercado*, *Farmácia*, etc.).
-3. **Histórico limpo e inteligência de preços:** normalização automática de descrições fiscais truncadas (ex.: `CAFE PILAO TRAD 500G` / `CAF PILAO 500G VAC` → `Cafe Pilao 500g`), variação percentual entre compras (`▲` / `▼`), menor preço histórico e **qual mercado costuma ser mais barato**.
+1. **Contas da casa compartilhadas:** contas recorrentes de valor **fixo** (ex.: Aluguel, Internet) e **variável** (ex.: Água, Luz — geradas automaticamente todo mês como *Aguardando valor*, sem aplicação retroativa em meses anteriores), despesas avulsas com registro de quem adicionou/pagou e **alertas locais de vencimento** no celular.
+2. **Scanner de NFC-e + Leitor de Boletos:**
+   - Leitura do **QR Code da NFC-e** (multi-estado, com **WebView assistida** para portais da SEFAZ com CAPTCHA, como MG) e cadastro manual.
+   - **Leitor de Boletos** (câmera ou linha digitável de 47/48 dígitos): identifica banco ou concessionária (Água, Luz, Internet, IPTU), vincula automaticamente com contas variáveis em aberto e suporta **parcelamento (1x até 12x + customizável)** para boletos bancários.
+3. **Lista de Compras Compartilhada (Offline-First):** todos da casa adicionam e marcam itens como *"Pego"* simultaneamente (sincronização a cada 5s), com **estimativa automática do carrinho** pelo último preço pago e **funcionamento 100% offline** no mercado (fila local sincronizada ao reconectar).
+4. **Inteligência de Preços & Inflação da Casa:** normalização automática de descrições fiscais truncadas (ex.: `CAFE PILAO TRAD 500G` → `Cafe Pilao 500g`), variação percentual entre compras (`▲` / `▼`), menor preço histórico, **comparativo de mercados** e indicador de **Inflação da Casa** sobre a cesta recorrente.
+5. **Segurança & Autenticação:** senha forte + verificação de e-mail por código OTP de 6 dígitos, recuperação de senha (*Esqueci minha senha*), configurações da casa (renomear, membros e categorias personalizadas), Rate Limiting (`@fastify/rate-limit`) e proteção contra SSRF na consulta de NFC-e.
 
 > **Decisão explícita de escopo:** o Hestia não faz divisão de dívidas (*"quem deve para quem"*) e não exibe poluição fiscal bruta na interface — o foco é clareza e centralização para o dia a dia do lar.
 
 ---
 
-### Screenshots (Web + Mobile)
+## Downloads & Acesso ao Vivo
 
-#### Dashboard Web (`apps/web`)
+- **Dashboard Web (com Modo Demo em 1 clique):** https://hestia-coral.vercel.app/
+- **APK Oficial Android (`v1.0.0` — contas reais, login + verificação de e-mail):** [Baixar `hestia-v1.0.0.apk`](https://github.com/Lucas-Baumann/Hestia/releases/download/v1.0.0/hestia-v1.0.0.apk)
+- **APK Demo Android (`v1.0.0-demo` — abre direto no Modo Demo, sem login):** [Baixar `hestia-demo.apk`](https://github.com/Lucas-Baumann/Hestia/releases/download/v1.0.0-demo/hestia-demo.apk)
+- **API REST / Swagger OpenAPI:** https://hestia-api-mbgp.onrender.com/docs
+
+---
+
+## Screenshots (Web + Mobile)
+
+### Dashboard Web (`apps/web`)
+
+<p align="center">
+  <img src="./docs/screenshots/web-overview.png" alt="Hestia Web — Visão Geral" width="100%" /><br/>
+  <sub><strong>Visão Geral</strong> — KPIs mensais, calendário Mês/Ano, gráfico clicável de 6 meses e distribuição por categoria</sub>
+</p>
+
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="./docs/screenshots/web-overview.png" alt="Hestia Web — Visão Geral" width="100%" /><br/>
-      <sub><strong>Visão Geral</strong> — KPIs mensais, gráficos Recharts e Modo Demo</sub>
+      <img src="./docs/screenshots/web-prices.png" alt="Hestia Web — Preços & Inflação da Casa" width="100%" /><br/>
+      <sub><strong>Preços & Inflação da Casa</strong> — Índice da cesta recorrente, evolução unitária e comparativo por mercado</sub>
     </td>
     <td align="center" width="50%">
-      <img src="./docs/screenshots/web-prices.png" alt="Hestia Web — Preços & Mercados" width="100%" /><br/>
-      <sub><strong>Preços & Mercados</strong> — Evolução de preço e comparativo por mercado</sub>
+      <img src="./docs/screenshots/web-shopping.png" alt="Hestia Web — Lista de Compras" width="100%" /><br/>
+      <sub><strong>Lista de Compras Compartilhada</strong> — Estimativa automática do carrinho e checklist sincronizado</sub>
     </td>
   </tr>
 </table>
 
-#### App Mobile (`apps/mobile` — Android / iOS / Tablet)
-
-> **Teste agora no Android (APK de Demonstração):** [Baixar `hestia-demo.apk` (`v1.0.0-demo`)](https://github.com/Lucas-Baumann/Hestia/releases/download/v1.0.0-demo/hestia-demo.apk)  
-> *Este APK é exclusivo para demonstração: abre diretamente no **Modo Demo** com dados fictícios (sem tela de login e sem exigir criação de conta). O aplicativo oficial com contas reais será distribuído separadamente.*
+### App Mobile (`apps/mobile` — Android / iOS / Tablet)
 
 <table>
   <tr>
     <td align="center" width="33%">
       <img src="./docs/screenshots/mobile-dashboard.png" alt="Hestia Mobile — Início" width="240" /><br/>
-      <sub><strong>Início</strong> — Resumo do mês e CTA Scanner NFC-e</sub>
+      <sub><strong>Início</strong> — Resumo do mês, Scanner NFC-e e Leitor de Boletos</sub>
     </td>
     <td align="center" width="33%">
       <img src="./docs/screenshots/mobile-bills.png" alt="Hestia Mobile — Contas & Gastos" width="240" /><br/>
-      <sub><strong>Contas</strong> — Fixas/variáveis (Aguardando valor → Pago)</sub>
+      <sub><strong>Contas</strong> — Fixas/variáveis, alertas de vencimento e quem pagou</sub>
     </td>
     <td align="center" width="33%">
       <img src="./docs/screenshots/mobile-prices.png" alt="Hestia Mobile — Preços & Mercados" width="240" /><br/>
-      <sub><strong>Preços</strong> — Menor preço e mercado mais barato</sub>
+      <sub><strong>Preços</strong> — Inflação da Casa, menor preço e mercado mais barato</sub>
     </td>
   </tr>
 </table>
 
 ---
 
-### Arquitetura do Ecossistema
+## Arquitetura do Ecossistema
 
 ```mermaid
 flowchart LR
-    Mobile["apps/mobile<br/>React Native + Expo SDK 58<br/>Expo Router + expo-camera"] -->|REST + JWT| API
-    Web["apps/web<br/>React 19 + Vite + Tailwind v4<br/>Recharts + Modo Demo"] -->|REST + JWT| API
-    Shared["packages/shared<br/>Zod Schemas + Normalizers<br/>Design Tokens"] -.-> Mobile
+    Mobile["apps/mobile<br/>React Native + Expo SDK 58<br/>Offline Shopping + NFC-e + Boletos"] -->|REST + JWT| API
+    Web["apps/web<br/>React 19 + Vite + Tailwind v4<br/>Recharts v3 + Modo Demo"] -->|REST + JWT| API
+    Shared["packages/shared<br/>Zod Schemas + Normalizers<br/>Boleto Parser + Design Tokens"] -.-> Mobile
     Shared -.-> Web
     Shared -.-> API
-    API["apps/api<br/>Node.js 22 + Fastify + TypeScript<br/>Swagger + NFC-e Adapters"] --> Prisma["Prisma ORM"]
+    API["apps/api<br/>Node.js 22 + Fastify 5 + TypeScript<br/>Rate Limit + OTP Mailer + NFC-e"] --> Prisma["Prisma ORM"]
     Prisma --> DB[("PostgreSQL 16<br/>Local Docker / Neon Cloud")]
-    API -.-> SEFAZ["Portais SEFAZ Estaduais<br/>(SP, MG, Fallback HTML)"]
+    API -.-> SEFAZ["Portais SEFAZ (*.gov.br)<br/>SP, MG, Fallback HTML"]
+    API -.-> Resend["Resend API<br/>OTP E-mail & Reset Senha"]
 ```
 
 ### ADR — Por que API própria em Fastify (e não BaaS/Supabase)?
 
-1. **Controle total do parser multi-estado de NFC-e:** requisições aos portais estaduais da SEFAZ, suporte a `iframe` / `meta refresh`, decodificação `ISO-8859-1`, detecção de CAPTCHA (`NFCE_CAPTCHA_REQUIRED`) e fallback por HTML renderizado (`POST /receipts/parse-html`) exigem lógica dedicada de back-end.
-2. **Regras de negócio centralizadas:** normalização de produtos e estabelecimentos, cálculo de variação percentual de preços, geração idempotente de contas recorrentes mensais e agregações financeiras servem tanto o **Mobile** quanto a **Dashboard Web** pela mesma API REST.
-3. **Alinhamento técnico e portfólio:** demonstra domínio completo de arquitetura Fullstack + Mobile (API REST documentada em OpenAPI/Swagger, modelagem relacional com Prisma, autenticação JWT, testes automatizados com Vitest e CI no GitHub Actions).
-4. **Escolha pelo Fastify:** leve, performático e direto, com validação nativa de tipos via Zod (`fastify-type-provider-zod`).
+1. **Controle total do parser multi-estado de NFC-e:** requisições seguras (`*.gov.br` anti-SSRF) aos portais estaduais da SEFAZ, suporte a `iframe` / `meta refresh`, decodificação `ISO-8859-1`, detecção de CAPTCHA (`NFCE_CAPTCHA_REQUIRED`) e fallback por HTML renderizado (`POST /receipts/parse-html`).
+2. **Regras de negócio centralizadas:** normalização de produtos e estabelecimentos, cálculo de variação percentual e **Inflação da Casa**, geração idempotente e não retroativa de contas recorrentes, estimativa da lista de compras e autenticação OTP servem tanto o **Mobile** quanto a **Web** pela mesma API REST.
+3. **Qualidade & Engenharia:** TypeScript `strict` de ponta a ponta, validação Zod (`fastify-type-provider-zod`), Prisma ORM, 28 testes automatizados em Vitest, Docker multi-stage, CI e build automatizado de APKs no GitHub Actions.
 
 ---
 
-### Stack Técnica
+## Stack Técnica
 
 | Camada | Tecnologias |
 | :--- | :--- |
-| **Back-end (`apps/api`)** | Node.js 22, TypeScript `strict`, Fastify 5, Prisma ORM, PostgreSQL 16, Zod, JWT (`@fastify/jwt`), Cheerio, Swagger (`/docs`), Vitest |
-| **Mobile (`apps/mobile`)** | React Native, Expo SDK 58, Expo Router, `expo-camera`, `expo-secure-store`, `expo-clipboard`, `react-native-webview`, layout responsivo (celular + tablet/paisagem) |
+| **Back-end (`apps/api`)** | Node.js 22, TypeScript `strict`, Fastify 5, `@fastify/rate-limit`, Prisma ORM, PostgreSQL 16, Zod, JWT, Cheerio, Resend API, Swagger (`/docs`), Vitest |
+| **Mobile (`apps/mobile`)** | React Native, Expo SDK 58, Expo Router, `expo-camera`, `expo-notifications`, `expo-secure-store`, `AsyncStorage` (offline-first), `react-native-webview`, layout responsivo (celular + tablet) |
 | **Web (`apps/web`)** | React 19, Vite 6, TypeScript, Tailwind CSS v4, Recharts v3, Lucide Icons, Dark/Light Mode + Modo Demo |
-| **Shared (`packages/shared`)** | Schemas Zod, `normalizeProductName`, `formatShortStoreName`, `suggestCategoryNameForStore`, Design Tokens |
-| **Infra & Qualidade** | Docker Compose, Dockerfile multi-stage, GitHub Actions CI, Neon (Postgres), Render (API), Vercel (Web) |
+| **Shared (`packages/shared`)** | Schemas Zod, `normalizeProductName`, `formatShortStoreName`, `parseBrazilianBoleto`, Design Tokens |
+| **Infra & Qualidade** | Docker Compose, Dockerfile multi-stage, GitHub Actions (CI + Build APKs), Neon (Postgres), Render (API), Vercel (Web) |
 
 ---
 
-### Estrutura do Monorepo
+## Estrutura do Monorepo
 
 ```text
 Hestia/
-├── .github/workflows/ci.yml   # Typecheck, build e testes automáticos
+├── .github/workflows/         # CI (typecheck/build/test) + Build APK Demo & Oficial
 ├── apps/
 │   ├── api/                   # Back-end Fastify + Prisma + Parser NFC-e + Vitest
 │   ├── mobile/                # App Mobile Expo Router (Android/iOS + Tablet)
 │   └── web/                   # Dashboard Web React + Vite + Recharts + Modo Demo
 ├── packages/
-│   └── shared/                # Schemas Zod, normalizadores e tokens compartilhados
+│   └── shared/                # Schemas Zod, normalizadores, parser de boletos e tokens
 ├── assets/brand/              # SVGs oficiais da marca Hestia
-├── docs/                      # Brand guidelines e guia de deploy
+├── docs/                      # Brand guidelines, guia de deploy e screenshots
 ├── docker-compose.yml         # PostgreSQL 16 local
 └── render.yaml                # Blueprint de deploy da API
 ```
 
 ---
 
-### Como Rodar Localmente (Docker + npm workspaces)
+## Como Rodar Localmente (Docker + npm workspaces)
 
 **Pré-requisitos:** Node.js `>= 20`, Docker Desktop.
 
@@ -164,45 +176,9 @@ npm test
 
 ---
 
-### Roadmap
+## Roadmap
 
 - [x] **Fase 1:** Monorepo, API Fastify + Prisma + PostgreSQL, Auth/Household, Contas fixas/variáveis, Parser NFC-e (Adapter/Strategy), Preços & Mercados e Testes Vitest.
-- [x] **Fase 2:** App Mobile MVP (Expo SDK 58, Scanner NFC-e + WebView assistida SEFAZ, Cadastro Manual, Dark/Light Mode, suporte a Tablet/Paisagem).
-- [x] **Fase 3:** Dashboard Web analítica com gráficos Recharts, Modo Demo interativo e Deploy completo em nuvem (Neon + Render + Vercel).
-- [ ] **Fase 4:** Lista de compras compartilhada com estimativa automática do carrinho, indicador de *"Inflação da Casa"*, alertas de vencimento e exportação PDF/CSV.
-
----
-
-## 🇺🇸 English (EN)
-
-### Overview
-
-**Hestia** (*named after the Greek goddess of hearth and home*) is a **Fullstack + Mobile** ecosystem (REST API + Mobile App + Web Dashboard) built for couples and families to centralize:
-
-1. **Shared household bills:** recurring **fixed** bills (Rent, Internet) and **variable** bills (Water, Electricity — auto-generated monthly as *Awaiting amount*), plus one-off expenses with creator and payer attribution.
-2. **Grocery & pharmacy receipts (Brazilian NFC-e):** QR Code scanning across states (with an **assisted WebView** for SEFAZ portals requiring human CAPTCHA verification) plus manual entry and category tagging.
-3. **Price history & store comparison:** automatic normalization of noisy/truncated fiscal item names, percentage price variation (`▲` / `▼`), historical lowest price, and **cheapest store ranking** per product.
-
-### Live Production & Demo Links
-
-- **Web Dashboard (with interactive Demo Mode):** https://hestia-coral.vercel.app/
-- **Android Demo APK (`v1.0.0-demo`, auto-logged in, no login required):** https://github.com/Lucas-Baumann/Hestia/releases/download/v1.0.0-demo/hestia-demo.apk
-- **REST API OpenAPI / Swagger Docs:** https://hestia-api-mbgp.onrender.com/docs
-
-### ADR — Why a Custom Fastify API instead of BaaS?
-
-1. **Multi-state NFC-e parsing:** scraping and parsing Brazilian SEFAZ portals (`Adapter/Strategy` per state, `iframe`/`meta-refresh` handling, Latin-1 decoding, CAPTCHA detection, and HTML fallback) requires dedicated backend control.
-2. **Centralized domain rules:** product & store normalization, price analytics, idempotent monthly bill generation, and financial summaries serve both **Mobile** and **Web** from a single REST API.
-3. **Engineering standards:** end-to-end TypeScript `strict`, Zod schema validation, Prisma relational modeling, automated Vitest test suite, Dockerized production build, and GitHub Actions CI.
-
-### Quick Start
-
-```bash
-npm install
-npm run db:up
-npm run db:generate && npm run db:migrate
-npm run dev:api     # http://localhost:3333 (/docs)
-npm run dev:web     # http://localhost:5173
-npm run dev:mobile  # Expo Go
-npm test            # Vitest suite
-```
+- [x] **Fase 2:** App Mobile MVP (Expo SDK 58, Scanner NFC-e + WebView assistida SEFAZ, Cadastro Manual, Dark/Light Mode, Tablet/Paisagem, Ícone & Splash oficiais).
+- [x] **Fase 3:** Dashboard Web analítica com Recharts v3, Calendário Mês/Ano, Gráfico interativo, Modo Demo e Deploy completo em nuvem (Neon + Render + Vercel).
+- [x] **Fase 4:** Verificação de e-mail OTP & Recuperação de senha, Leitor de Boletos (com vínculo de contas variáveis e parcelamento), Lista de Compras Compartilhada offline-first, Indicador de *"Inflação da Casa"*, Alertas locais de vencimento, Configurações da Casa & Categorias e Hardening de segurança.
