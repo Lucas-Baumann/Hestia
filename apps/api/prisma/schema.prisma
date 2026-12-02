@@ -36,10 +36,12 @@ model User {
   createdAt                  DateTime  @default(now()) @map("created_at")
   updatedAt                  DateTime  @updatedAt @map("updated_at")
 
-  memberships     HouseholdMember[]
-  paidExpenses    Expense[]         @relation("PaidByUser")
-  createdExpenses Expense[]         @relation("CreatedExpenseByUser")
-  createdReceipts Receipt[]         @relation("CreatedReceiptByUser")
+  memberships          HouseholdMember[]
+  paidExpenses         Expense[]         @relation("PaidByUser")
+  createdExpenses      Expense[]         @relation("CreatedExpenseByUser")
+  createdReceipts      Receipt[]         @relation("CreatedReceiptByUser")
+  addedShoppingItems   ShoppingItem[]    @relation("AddedShoppingItemByUser")
+  checkedShoppingItems ShoppingItem[]    @relation("CheckedShoppingItemByUser")
 
   @@map("users")
 }
@@ -58,6 +60,7 @@ model Household {
   stores         Store[]
   products       Product[]
   receipts       Receipt[]
+  shoppingItems  ShoppingItem[]
 
   @@map("households")
 }
@@ -169,8 +172,9 @@ model Product {
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
-  household    Household     @relation(fields: [householdId], references: [id], onDelete: Cascade)
-  receiptItems ReceiptItem[]
+  household     Household      @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  receiptItems  ReceiptItem[]
+  shoppingItems ShoppingItem[]
 
   @@unique([householdId, normalizedKey])
   @@index([householdId, canonicalName])
@@ -214,4 +218,28 @@ model ReceiptItem {
   @@index([receiptId])
   @@index([productId])
   @@map("receipt_items")
+}
+
+model ShoppingItem {
+  id                 String    @id @default(uuid()) @db.Uuid
+  householdId        String    @map("household_id") @db.Uuid
+  productId          String?   @map("product_id") @db.Uuid
+  addedByUserId      String?   @map("added_by_user_id") @db.Uuid
+  checkedByUserId    String?   @map("checked_by_user_id") @db.Uuid
+  name               String
+  quantity           Decimal   @default(1) @db.Decimal(10, 3)
+  unit               String?   @db.VarChar(20)
+  estimatedUnitPrice Decimal?  @map("estimated_unit_price") @db.Decimal(10, 2)
+  checked            Boolean   @default(false)
+  checkedAt          DateTime? @map("checked_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  household     Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  product       Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
+  addedByUser   User?     @relation("AddedShoppingItemByUser", fields: [addedByUserId], references: [id], onDelete: SetNull)
+  checkedByUser User?     @relation("CheckedShoppingItemByUser", fields: [checkedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([householdId, checked])
+  @@map("shopping_items")
 }

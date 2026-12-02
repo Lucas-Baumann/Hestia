@@ -132,6 +132,25 @@ export const CreateReceiptInputSchema = z.object({
 });
 export type CreateReceiptInput = z.infer<typeof CreateReceiptInputSchema>;
 
+// Shopping List
+export const CreateShoppingItemInputSchema = z.object({
+  name: z.string().trim().min(1, 'Informe o nome do item').max(120),
+  quantity: z.number().positive().default(1),
+  unit: z.string().trim().max(20).optional().nullable(),
+  productId: z.string().uuid().optional().nullable(),
+  estimatedUnitPrice: z.number().nonnegative().optional().nullable(),
+});
+export type CreateShoppingItemInput = z.infer<typeof CreateShoppingItemInputSchema>;
+
+export const UpdateShoppingItemInputSchema = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  quantity: z.number().positive().optional(),
+  unit: z.string().trim().max(20).optional().nullable(),
+  estimatedUnitPrice: z.number().nonnegative().optional().nullable(),
+  checked: z.boolean().optional(),
+});
+export type UpdateShoppingItemInput = z.infer<typeof UpdateShoppingItemInputSchema>;
+
 // Product operations
 export const RenameProductInputSchema = z.object({
   canonicalName: z.string().trim().min(2).max(120),

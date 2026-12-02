@@ -18,6 +18,7 @@ import { recurringBillRoutes } from './modules/recurring-bills/recurring-bills.r
 import { expenseRoutes } from './modules/expenses/expenses.routes.js';
 import { receiptRoutes } from './modules/receipts/receipts.routes.js';
 import { productRoutes } from './modules/products/products.routes.js';
+import { shoppingListRoutes } from './modules/shopping-list/shopping-list.routes.js';
 
 export function buildApp() {
   const app = Fastify({
@@ -83,6 +84,7 @@ export function buildApp() {
   app.register(expenseRoutes);
   app.register(receiptRoutes);
   app.register(productRoutes);
+  app.register(shoppingListRoutes);
 
   return app;
 }

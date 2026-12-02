@@ -40,5 +40,6 @@ describe('Hestia API bootstrap', () => {
     expect(spec.paths).toHaveProperty('/recurring-bills/generate');
     expect(spec.paths).toHaveProperty('/receipts/parse-nfce');
     expect(spec.paths).toHaveProperty('/products/prices');
+    expect(spec.paths).toHaveProperty('/shopping-list');
   });
 });
