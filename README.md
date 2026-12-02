@@ -8,6 +8,7 @@
 
   <p>
     <a href="https://hestia-coral.vercel.app/"><strong>Live Demo (Web Dashboard)</strong></a> ·
+    <a href="https://github.com/Lucas-Baumann/Hestia/releases/download/v1.0.0-demo/hestia-demo.apk"><strong>Download Android Demo APK</strong></a> ·
     <a href="https://hestia-api-mbgp.onrender.com/docs"><strong>Swagger / OpenAPI Docs</strong></a> ·
     <a href="./docs/deploy.md"><strong>Deploy Guide</strong></a> ·
     <a href="./docs/brand-guidelines.md"><strong>Brand Guidelines</strong></a>
@@ -52,6 +53,10 @@ O **Hestia** (*inspirado em Héstia, deusa grega do lar e da chama da lareira*) 
 </table>
 
 #### App Mobile (`apps/mobile` — Android / iOS / Tablet)
+
+> **Teste agora no Android (APK de Demonstração):** [Baixar `hestia-demo.apk` (`v1.0.0-demo`)](https://github.com/Lucas-Baumann/Hestia/releases/download/v1.0.0-demo/hestia-demo.apk)  
+> *Este APK é exclusivo para demonstração: abre diretamente no **Modo Demo** com dados fictícios (sem tela de login e sem exigir criação de conta). O aplicativo oficial com contas reais será distribuído separadamente.*
+
 <table>
   <tr>
     <td align="center" width="33%">
@@ -178,9 +183,10 @@ npm test
 2. **Grocery & pharmacy receipts (Brazilian NFC-e):** QR Code scanning across states (with an **assisted WebView** for SEFAZ portals requiring human CAPTCHA verification) plus manual entry and category tagging.
 3. **Price history & store comparison:** automatic normalization of noisy/truncated fiscal item names, percentage price variation (`▲` / `▼`), historical lowest price, and **cheapest store ranking** per product.
 
-### Live Production Links
+### Live Production & Demo Links
 
 - **Web Dashboard (with interactive Demo Mode):** https://hestia-coral.vercel.app/
+- **Android Demo APK (`v1.0.0-demo`, auto-logged in, no login required):** https://github.com/Lucas-Baumann/Hestia/releases/download/v1.0.0-demo/hestia-demo.apk
 - **REST API OpenAPI / Swagger Docs:** https://hestia-api-mbgp.onrender.com/docs
 
 ### ADR — Why a Custom Fastify API instead of BaaS?
