@@ -76,7 +76,9 @@ async function ensureCredentialsLoaded(path: string) {
     path.startsWith('/auth/register') ||
     path.startsWith('/auth/check-email') ||
     path.startsWith('/auth/verify-email') ||
-    path.startsWith('/auth/resend-verification')
+    path.startsWith('/auth/resend-verification') ||
+    path.startsWith('/auth/forgot-password') ||
+    path.startsWith('/auth/reset-password')
   ) {
     return;
   }
@@ -371,6 +373,16 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ email }),
     }),
+  forgotPassword: (email: string) =>
+    request<{ ok: boolean; cooldownSeconds: number; message: string }>('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+  resetPassword: (body: { email: string; code: string; newPassword: string }) =>
+    request<{ ok: boolean; message: string }>('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
   login: (body: { email: string; password: string }) =>
     request<{ token: string; user: UserDTO }>('/auth/login', {
       method: 'POST',
@@ -395,6 +407,77 @@ export const api = {
         body: JSON.stringify({ inviteCode }),
       },
     ),
+  getCurrentHousehold: async (): Promise<{
+    id: string;
+    name: string;
+    inviteCode: string;
+    members: Array<{
+      role: 'OWNER' | 'MEMBER';
+      joinedAt: string;
+      user: { id: string; name: string; email: string };
+    }>;
+  }> => {
+    if (g.__hestiaDemoMode) {
+      return {
+        id: DEMO_ME.households[0]!.id,
+        name: DEMO_ME.households[0]!.name,
+        inviteCode: DEMO_ME.households[0]!.inviteCode,
+        members: [
+          {
+            role: 'OWNER',
+            joinedAt: DEMO_ME.createdAt,
+            user: { id: DEMO_ME.id, name: 'Lucas', email: 'demo@hestia.app' },
+          },
+          {
+            role: 'MEMBER',
+            joinedAt: DEMO_ME.createdAt,
+            user: { id: 'demo-partner', name: 'Ana', email: 'ana@hestia.app' },
+          },
+        ],
+      };
+    }
+    return request('/households/current');
+  },
+  renameHousehold: async (name: string): Promise<{ id: string; name: string; inviteCode: string }> => {
+    if (g.__hestiaDemoMode) {
+      if (DEMO_ME.households[0]) {
+        DEMO_ME.households[0].name = name.trim();
+      }
+      return {
+        id: DEMO_ME.households[0]!.id,
+        name: name.trim(),
+        inviteCode: DEMO_ME.households[0]!.inviteCode,
+      };
+    }
+    return request('/households/current', {
+      method: 'PATCH',
+      body: JSON.stringify({ name }),
+    });
+  },
+  createCategory: async (body: { name: string; color: string; icon?: string }): Promise<CategoryDTO> => {
+    if (g.__hestiaDemoMode) {
+      const created: CategoryDTO = {
+        id: `cat-demo-${Date.now()}`,
+        name: body.name.trim(),
+        color: body.color,
+        icon: body.icon ?? 'tag',
+      };
+      DEMO_CATEGORIES.push(created);
+      return created;
+    }
+    return request<CategoryDTO>('/categories', {
+      method: 'POST',
+      body: JSON.stringify({ name: body.name.trim(), color: body.color, icon: body.icon ?? 'tag' }),
+    });
+  },
+  deleteCategory: async (id: string): Promise<void> => {
+    if (g.__hestiaDemoMode) {
+      const idx = DEMO_CATEGORIES.findIndex((c) => c.id === id);
+      if (idx >= 0) DEMO_CATEGORIES.splice(idx, 1);
+      return;
+    }
+    return request<void>(`/categories/${id}`, { method: 'DELETE' });
+  },
 
   // Categories
   listCategories: async () => {

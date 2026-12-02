@@ -4,12 +4,12 @@ import { checkPasswordRules } from '@hestia/shared';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { HestiaLogo } from '../components/HestiaLogo';
-import { ApiError } from '../lib/api';
+import { ApiError, api } from '../lib/api';
 
 export function LoginPage() {
   const { login, register, verifyEmail, resendVerification, enterDemo } = useAuth();
   const { isDark, toggleTheme } = useTheme();
-  const [mode, setMode] = useState<'login' | 'register' | 'verify'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'verify' | 'forgot' | 'reset'>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -51,6 +51,28 @@ export function LoginPage() {
         setCooldown(45);
         setInfoMessage(res.message);
         setMode('verify');
+      } else if (mode === 'forgot') {
+        const res = await api.forgotPassword(email.trim().toLowerCase());
+        setPendingEmail(email.trim().toLowerCase());
+        setOtpCode('');
+        setPassword('');
+        setCooldown(res.cooldownSeconds || 45);
+        setInfoMessage(res.message);
+        setMode('reset');
+      } else if (mode === 'reset') {
+        if (!passwordStrong) {
+          setError('A nova senha precisa ter 8+ caracteres, maiúscula, minúscula e número.');
+          return;
+        }
+        const res = await api.resetPassword({
+          email: pendingEmail,
+          code: otpCode.trim(),
+          newPassword: password,
+        });
+        setPassword('');
+        setOtpCode('');
+        setInfoMessage(res.message);
+        setMode('login');
       } else {
         await verifyEmail(pendingEmail, otpCode.trim());
       }
@@ -75,7 +97,10 @@ export function LoginPage() {
     setInfoMessage(null);
     setResending(true);
     try {
-      const res = await resendVerification(pendingEmail);
+      const res =
+        mode === 'reset'
+          ? await api.forgotPassword(pendingEmail)
+          : await resendVerification(pendingEmail);
       setCooldown(res.cooldownSeconds || 45);
       setInfoMessage(res.message);
     } catch (err) {
@@ -129,7 +154,7 @@ export function LoginPage() {
 
         {/* Auth Form Card */}
         <div className="p-6 rounded-2xl border border-[var(--h-border)] bg-[var(--h-surface)] space-y-5">
-          {mode !== 'verify' ? (
+          {mode === 'login' || mode === 'register' ? (
             <div className="grid grid-cols-2 p-1 rounded-xl bg-[var(--h-elevated)] border border-[var(--h-border)]">
               <button
                 type="button"
@@ -181,10 +206,24 @@ export function LoginPage() {
                   <MailCheck size={20} />
                 </div>
                 <div>
-                  <h2 className="text-base font-bold">Confirme seu e-mail</h2>
+                  <h2 className="text-base font-bold">
+                    {mode === 'forgot'
+                      ? 'Recuperar senha'
+                      : mode === 'reset'
+                        ? 'Criar nova senha'
+                        : 'Confirme seu e-mail'}
+                  </h2>
                   <p className="text-xs text-[var(--h-text-secondary)]">
-                    Digite o código de 6 dígitos enviado para{' '}
-                    <span className="font-semibold text-[var(--h-text-primary)]">{pendingEmail}</span>
+                    {mode === 'forgot' ? (
+                      'Informe seu e-mail para receber um código de 6 dígitos.'
+                    ) : (
+                      <>
+                        Digite o código de 6 dígitos enviado para{' '}
+                        <span className="font-semibold text-[var(--h-text-primary)]">
+                          {pendingEmail}
+                        </span>
+                      </>
+                    )}
                   </p>
                 </div>
               </div>
@@ -192,21 +231,70 @@ export function LoginPage() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            {mode === 'verify' ? (
-              <div className="space-y-2">
-                <label className="text-xs font-medium text-[var(--h-text-secondary)]">
-                  Código de verificação (6 dígitos)
-                </label>
+            {mode === 'verify' || mode === 'reset' ? (
+              <>
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-[var(--h-text-secondary)]">
+                    Código de verificação (6 dígitos)
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    required
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="000000"
+                    className="w-full px-4 py-3 rounded-xl text-center text-2xl font-mono font-bold tracking-[0.4em] bg-[var(--h-elevated)] border border-[var(--h-border)] focus:outline-none focus:border-[#DC2626]"
+                  />
+                </div>
+
+                {mode === 'reset' && (
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-[var(--h-text-secondary)]">
+                      Nova senha
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      minLength={8}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Mínimo 8 caracteres"
+                      className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--h-elevated)] border border-[var(--h-border)] focus:outline-none focus:border-[#DC2626]"
+                    />
+                    <div className="grid grid-cols-2 gap-1.5 pt-1 text-[11px]">
+                      {[
+                        { ok: rules.minLength, label: 'Mínimo 8 caracteres' },
+                        { ok: rules.hasUpper, label: '1 letra maiúscula' },
+                        { ok: rules.hasLower, label: '1 letra minúscula' },
+                        { ok: rules.hasNumber, label: '1 número' },
+                      ].map((item) => (
+                        <div
+                          key={item.label}
+                          className={`flex items-center gap-1 ${
+                            item.ok ? 'text-[#22C55E]' : 'text-[var(--h-text-secondary)]'
+                          }`}
+                        >
+                          <CheckCircle2 size={12} />
+                          <span>{item.label}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : mode === 'forgot' ? (
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-[var(--h-text-secondary)]">E-mail</label>
                 <input
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
+                  type="email"
                   required
-                  value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="000000"
-                  className="w-full px-4 py-3 rounded-xl text-center text-2xl font-mono font-bold tracking-[0.4em] bg-[var(--h-elevated)] border border-[var(--h-border)] focus:outline-none focus:border-[#DC2626]"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="voce@email.com"
+                  className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--h-elevated)] border border-[var(--h-border)] focus:outline-none focus:border-[#DC2626]"
                 />
               </div>
             ) : (
@@ -238,7 +326,22 @@ export function LoginPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-[var(--h-text-secondary)]">Senha</label>
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-medium text-[var(--h-text-secondary)]">Senha</label>
+                    {mode === 'login' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMode('forgot');
+                          setError(null);
+                          setInfoMessage(null);
+                        }}
+                        className="text-[11px] font-semibold text-[#EF4444] hover:underline cursor-pointer"
+                      >
+                        Esqueci minha senha
+                      </button>
+                    )}
+                  </div>
                   <input
                     type="password"
                     required
@@ -286,7 +389,7 @@ export function LoginPage() {
 
             <button
               type="submit"
-              disabled={submitting || (mode === 'verify' && otpCode.length !== 6)}
+              disabled={submitting || ((mode === 'verify' || mode === 'reset') && otpCode.length !== 6)}
               className="w-full py-2.5 rounded-xl bg-[#DC2626] hover:bg-[#EF4444] disabled:opacity-60 text-white text-sm font-semibold cursor-pointer transition"
             >
               {submitting
@@ -295,10 +398,14 @@ export function LoginPage() {
                   ? 'Entrar na Dashboard'
                   : mode === 'register'
                     ? 'Criar Conta e Enviar Código'
-                    : 'Confirmar Código'}
+                    : mode === 'forgot'
+                      ? 'Enviar Código de Recuperação'
+                      : mode === 'reset'
+                        ? 'Redefinir Senha'
+                        : 'Confirmar Código'}
             </button>
 
-            {mode === 'verify' && (
+            {(mode === 'verify' || mode === 'reset') && (
               <button
                 type="button"
                 onClick={() => void handleResend()}

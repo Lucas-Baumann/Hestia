@@ -102,7 +102,14 @@ export default function LoginScreen() {
             </View>
 
             <View style={styles.field}>
-              <Text style={[styles.label, { color: colors.textSecondary }]}>Senha</Text>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={[styles.label, { color: colors.textSecondary }]}>Senha</Text>
+                <Pressable onPress={() => router.push('/(auth)/forgot-password')}>
+                  <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }}>
+                    Esqueci minha senha
+                  </Text>
+                </Pressable>
+              </View>
               <View
                 style={[
                   styles.passwordWrap,

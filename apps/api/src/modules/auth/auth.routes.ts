@@ -3,14 +3,16 @@ import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import {
+  ForgotPasswordInputSchema,
   LoginInputSchema,
   RegisterInputSchema,
   ResendVerificationInputSchema,
+  ResetPasswordInputSchema,
   VerifyEmailInputSchema,
 } from '@hestia/shared';
 import { prisma } from '../../config/prisma.js';
 import { authenticate } from '../../lib/auth.js';
-import { sendVerificationEmail } from '../../lib/email.js';
+import { sendPasswordResetEmail, sendVerificationEmail } from '../../lib/email.js';
 import { AppError } from '../../lib/errors.js';
 import {
   generateOtpCode,
@@ -289,6 +291,109 @@ export async function authRoutes(app: FastifyInstance) {
         emailVerified: user.emailVerified,
         createdAt: user.createdAt,
       },
+    };
+  });
+
+  typedApp.post('/auth/forgot-password', {
+    config: authRateLimit,
+    schema: {
+      tags: ['Auth'],
+      summary: 'Envia código de 6 dígitos por e-mail para redefinição de senha',
+      body: ForgotPasswordInputSchema,
+    },
+  }, async (request) => {
+    const { email } = request.body;
+    const genericResponse = {
+      ok: true,
+      cooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
+      message: 'Se o e-mail estiver cadastrado, enviamos um código de 6 dígitos para redefinir sua senha.',
+    };
+
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (!user) {
+      return genericResponse;
+    }
+
+    const remaining = getResendCooldownRemainingSeconds(user.passwordResetSentAt);
+    if (remaining > 0) {
+      throw new AppError(
+        `Aguarde ${remaining}s antes de solicitar um novo código.`,
+        429,
+        'OTP_COOLDOWN',
+      );
+    }
+
+    const now = new Date();
+    const code = generateOtpCode();
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordResetCodeHash: hashOtpCode(user.email, code),
+        passwordResetExpiresAt: getOtpExpirationDate(now),
+        passwordResetSentAt: now,
+        passwordResetAttempts: 0,
+      },
+    });
+
+    await sendPasswordResetEmail({ to: user.email, name: user.name, code });
+    return genericResponse;
+  });
+
+  typedApp.post('/auth/reset-password', {
+    config: authRateLimit,
+    schema: {
+      tags: ['Auth'],
+      summary: 'Valida o código de 6 dígitos e atualiza a senha do usuário',
+      body: ResetPasswordInputSchema,
+    },
+  }, async (request) => {
+    const { email, code, newPassword } = request.body;
+
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (!user) {
+      throw new AppError('Código inválido ou expirado.', 400, 'INVALID_OTP_CODE');
+    }
+
+    if (user.passwordResetAttempts >= OTP_MAX_ATTEMPTS) {
+      throw new AppError(
+        'Limite de tentativas excedido. Solicite um novo código.',
+        429,
+        'OTP_MAX_ATTEMPTS',
+      );
+    }
+
+    if (
+      !user.passwordResetCodeHash ||
+      !user.passwordResetExpiresAt ||
+      user.passwordResetExpiresAt.getTime() < Date.now()
+    ) {
+      throw new AppError('Código expirado. Solicite um novo código.', 400, 'OTP_EXPIRED');
+    }
+
+    const isValid = verifyOtpCode(email, code, user.passwordResetCodeHash);
+    if (!isValid) {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { passwordResetAttempts: { increment: 1 } },
+      });
+      throw new AppError('Código incorreto. Verifique o e-mail e tente novamente.', 400, 'INVALID_OTP_CODE');
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordHash,
+        emailVerified: true,
+        passwordResetCodeHash: null,
+        passwordResetExpiresAt: null,
+        passwordResetAttempts: 0,
+      },
+    });
+
+    return {
+      ok: true,
+      message: 'Senha redefinida com sucesso! Já pode entrar com a nova senha.',
     };
   });
 

@@ -33,6 +33,10 @@ model User {
   emailVerificationExpiresAt DateTime? @map("email_verification_expires_at")
   emailVerificationSentAt    DateTime? @map("email_verification_sent_at")
   emailVerificationAttempts  Int       @default(0) @map("email_verification_attempts")
+  passwordResetCodeHash      String?   @map("password_reset_code_hash")
+  passwordResetExpiresAt     DateTime? @map("password_reset_expires_at")
+  passwordResetSentAt        DateTime? @map("password_reset_sent_at")
+  passwordResetAttempts      Int       @default(0) @map("password_reset_attempts")
   createdAt                  DateTime  @default(now()) @map("created_at")
   updatedAt                  DateTime  @updatedAt @map("updated_at")
 

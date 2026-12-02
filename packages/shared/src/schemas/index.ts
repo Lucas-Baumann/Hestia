@@ -58,6 +58,21 @@ export const ResendVerificationInputSchema = z.object({
 });
 export type ResendVerificationInput = z.infer<typeof ResendVerificationInputSchema>;
 
+export const ForgotPasswordInputSchema = z.object({
+  email: z.string().trim().email('E-mail inválido').toLowerCase(),
+});
+export type ForgotPasswordInput = z.infer<typeof ForgotPasswordInputSchema>;
+
+export const ResetPasswordInputSchema = z.object({
+  email: z.string().trim().email('E-mail inválido').toLowerCase(),
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Informe o código de 6 dígitos'),
+  newPassword: StrongPasswordSchema,
+});
+export type ResetPasswordInput = z.infer<typeof ResetPasswordInputSchema>;
+
 // Household
 export const CreateHouseholdInputSchema = z.object({
   name: z.string().trim().min(2).max(80),
