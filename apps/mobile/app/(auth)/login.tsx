@@ -10,15 +10,17 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Link } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { HestiaLogo } from '../../src/components/HestiaLogo';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { useResponsiveLayout } from '../../src/hooks/useResponsiveLayout';
+import { ApiError } from '../../src/lib/api';
 import { useTheme } from '../../src/theme/ThemeContext';
 
 export default function LoginScreen() {
+  const router = useRouter();
   const { login, enterDemoMode } = useAuth();
   const { colors } = useTheme();
   const { formContainer } = useResponsiveLayout();
@@ -39,6 +41,13 @@ export default function LoginScreen() {
     try {
       await login(email.trim(), password);
     } catch (err) {
+      if (err instanceof ApiError && err.code === 'EMAIL_NOT_VERIFIED') {
+        router.push({
+          pathname: '/(auth)/verify-email',
+          params: { email: email.trim().toLowerCase(), message: err.message },
+        });
+        return;
+      }
       setError(err instanceof Error ? err.message : 'Erro ao entrar');
     } finally {
       setSubmitting(false);

@@ -46,7 +46,13 @@ interface AuthContextValue {
   households: HouseholdSummaryDTO[];
   activeHousehold: HouseholdSummaryDTO | null;
   login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string) => Promise<void>;
+  register: (
+    name: string,
+    email: string,
+    password: string,
+  ) => Promise<{ requiresVerification: true; email: string; message: string }>;
+  verifyEmail: (email: string, code: string) => Promise<void>;
+  resendVerification: (email: string) => Promise<{ cooldownSeconds: number; message: string }>;
   enterDemoMode: () => Promise<void>;
   logout: () => Promise<void>;
   refreshMe: () => Promise<void>;
@@ -133,14 +139,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [hydrateSession],
   );
 
-  const register = useCallback(
-    async (name: string, email: string, password: string) => {
-      const res = await api.register({ name, email, password });
+  const register = useCallback(async (name: string, email: string, password: string) => {
+    return api.register({ name, email, password });
+  }, []);
+
+  const verifyEmail = useCallback(
+    async (email: string, code: string) => {
+      const res = await api.verifyEmail({ email, code });
       await setStored(TOKEN_KEY, res.token);
       await hydrateSession(res.token);
     },
     [hydrateSession],
   );
+
+  const resendVerification = useCallback(async (email: string) => {
+    const res = await api.resendVerification(email);
+    return { cooldownSeconds: res.cooldownSeconds, message: res.message };
+  }, []);
 
   const enterDemoMode = useCallback(async () => {
     await setStored(DEMO_KEY, 'true');
@@ -216,6 +231,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         activeHousehold,
         login,
         register,
+        verifyEmail,
+        resendVerification,
         enterDemoMode,
         logout,
         refreshMe,

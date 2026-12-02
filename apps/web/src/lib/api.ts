@@ -250,9 +250,19 @@ export const api = {
       body: JSON.stringify(body),
     }),
   register: (body: { name: string; email: string; password: string }) =>
-    request<{ token: string; user: UserDTO }>('/auth/register', {
+    request<{ requiresVerification: true; email: string; message: string }>('/auth/register', {
       method: 'POST',
       body: JSON.stringify(body),
+    }),
+  verifyEmail: (body: { email: string; code: string }) =>
+    request<{ token: string; user: UserDTO }>('/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  resendVerification: (email: string) =>
+    request<{ ok: boolean; cooldownSeconds: number; message: string }>('/auth/resend-verification', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
     }),
   me: async (): Promise<MeResponseDTO> => {
     if (demoMode) return DEMO_USER;

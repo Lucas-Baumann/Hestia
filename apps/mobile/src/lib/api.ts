@@ -70,7 +70,13 @@ async function readStoredValue(key: string): Promise<string | null> {
 }
 
 async function ensureCredentialsLoaded(path: string) {
-  if (path.startsWith('/auth/login') || path.startsWith('/auth/register') || path.startsWith('/auth/check-email')) {
+  if (
+    path.startsWith('/auth/login') ||
+    path.startsWith('/auth/register') ||
+    path.startsWith('/auth/check-email') ||
+    path.startsWith('/auth/verify-email') ||
+    path.startsWith('/auth/resend-verification')
+  ) {
     return;
   }
   if (!g.__hestiaAuthToken) {
@@ -296,9 +302,19 @@ export const api = {
   checkEmail: (email: string) =>
     request<{ available: boolean }>(`/auth/check-email?email=${encodeURIComponent(email.trim().toLowerCase())}`),
   register: (body: { name: string; email: string; password: string }) =>
-    request<{ token: string; user: UserDTO }>('/auth/register', {
+    request<{ requiresVerification: true; email: string; message: string }>('/auth/register', {
       method: 'POST',
       body: JSON.stringify(body),
+    }),
+  verifyEmail: (body: { email: string; code: string }) =>
+    request<{ token: string; user: UserDTO }>('/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  resendVerification: (email: string) =>
+    request<{ ok: boolean; cooldownSeconds: number; message: string }>('/auth/resend-verification', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
     }),
   login: (body: { email: string; password: string }) =>
     request<{ token: string; user: UserDTO }>('/auth/login', {

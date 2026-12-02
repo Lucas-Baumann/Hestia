@@ -15,7 +15,13 @@ interface AuthContextValue {
   loading: boolean;
   demo: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string) => Promise<void>;
+  register: (
+    name: string,
+    email: string,
+    password: string,
+  ) => Promise<{ requiresVerification: true; email: string; message: string }>;
+  verifyEmail: (email: string, code: string) => Promise<void>;
+  resendVerification: (email: string) => Promise<{ cooldownSeconds: number; message: string }>;
   enterDemo: () => Promise<void>;
   logout: () => void;
   selectHousehold: (id: string) => void;
@@ -74,9 +80,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const register = async (name: string, email: string, password: string) => {
     setDemoMode(false);
     setDemo(false);
-    const res = await api.register({ name, email, password });
+    return api.register({ name, email, password });
+  };
+
+  const verifyEmail = async (email: string, code: string) => {
+    setDemoMode(false);
+    setDemo(false);
+    const res = await api.verifyEmail({ email, code });
     setWebCredentials(res.token, null);
     await loadSession();
+  };
+
+  const resendVerification = async (email: string) => {
+    const res = await api.resendVerification(email);
+    return { cooldownSeconds: res.cooldownSeconds, message: res.message };
   };
 
   const enterDemo = async () => {
@@ -114,6 +131,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         demo,
         login,
         register,
+        verifyEmail,
+        resendVerification,
         enterDemo,
         logout,
         selectHousehold,

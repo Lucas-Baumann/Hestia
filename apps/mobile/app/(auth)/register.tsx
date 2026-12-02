@@ -10,7 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Link } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { checkPasswordRules } from '@hestia/shared';
@@ -23,6 +23,7 @@ import { useTheme } from '../../src/theme/ThemeContext';
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function RegisterScreen() {
+  const router = useRouter();
   const { register } = useAuth();
   const { colors } = useTheme();
   const { formContainer } = useResponsiveLayout();
@@ -84,7 +85,11 @@ export default function RegisterScreen() {
 
     setSubmitting(true);
     try {
-      await register(name.trim(), email.trim(), password);
+      const res = await register(name.trim(), email.trim(), password);
+      router.push({
+        pathname: '/(auth)/verify-email',
+        params: { email: res.email, message: res.message },
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao criar conta');
     } finally {
