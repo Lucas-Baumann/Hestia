@@ -44,6 +44,20 @@ export const LoginInputSchema = z.object({
 });
 export type LoginInput = z.infer<typeof LoginInputSchema>;
 
+export const VerifyEmailInputSchema = z.object({
+  email: z.string().trim().email('E-mail inválido').toLowerCase(),
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Informe o código de 6 dígitos'),
+});
+export type VerifyEmailInput = z.infer<typeof VerifyEmailInputSchema>;
+
+export const ResendVerificationInputSchema = z.object({
+  email: z.string().trim().email('E-mail inválido').toLowerCase(),
+});
+export type ResendVerificationInput = z.infer<typeof ResendVerificationInputSchema>;
+
 // Household
 export const CreateHouseholdInputSchema = z.object({
   name: z.string().trim().min(2).max(80),

@@ -34,6 +34,8 @@ describe('Hestia API bootstrap', () => {
     const spec = res.json();
     expect(spec.info.title).toBe('Hestia API');
     expect(spec.paths).toHaveProperty('/auth/login');
+    expect(spec.paths).toHaveProperty('/auth/verify-email');
+    expect(spec.paths).toHaveProperty('/auth/resend-verification');
     expect(spec.paths).toHaveProperty('/households');
     expect(spec.paths).toHaveProperty('/recurring-bills/generate');
     expect(spec.paths).toHaveProperty('/receipts/parse-nfce');
