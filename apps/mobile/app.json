@@ -4,10 +4,13 @@
     "slug": "hestia",
     "version": "0.1.0",
     "orientation": "default",
+    "icon": "./assets/icon.png",
     "scheme": "hestia",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
       "backgroundColor": "#0B0D12"
     },
     "ios": {
@@ -20,6 +23,7 @@
     "android": {
       "package": "com.hestia.app",
       "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0B0D12"
       },
       "permissions": [
