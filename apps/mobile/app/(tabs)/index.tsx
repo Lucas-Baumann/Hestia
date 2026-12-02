@@ -129,6 +129,12 @@ export default function DashboardScreen() {
 
           <View style={styles.headerActions}>
             <Pressable
+              onPress={() => router.push('/settings')}
+              style={[styles.iconBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            >
+              <Ionicons name="settings-outline" size={18} color={colors.textPrimary} />
+            </Pressable>
+            <Pressable
               onPress={toggleTheme}
               style={[styles.iconBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
             >

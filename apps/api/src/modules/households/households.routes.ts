@@ -28,6 +28,19 @@ export async function householdRoutes(app: FastifyInstance) {
     },
   }, async (request, reply) => {
     const { name } = request.body;
+
+    const existingMembership = await prisma.householdMember.findFirst({
+      where: { userId: request.user.sub },
+      select: { householdId: true },
+    });
+    if (existingMembership) {
+      throw new AppError(
+        'Você já participa de uma casa. Cada usuário pode pertencer a apenas uma casa.',
+        409,
+        'ALREADY_IN_HOUSEHOLD',
+      );
+    }
+
     const inviteCode = generateInviteCode();
 
     const household = await prisma.$transaction(async (tx) => {
@@ -100,6 +113,18 @@ export async function householdRoutes(app: FastifyInstance) {
       return reply.status(200).send({ household, alreadyMember: true });
     }
 
+    const otherMembership = await prisma.householdMember.findFirst({
+      where: { userId: request.user.sub },
+      select: { householdId: true },
+    });
+    if (otherMembership) {
+      throw new AppError(
+        'Você já participa de outra casa. Cada usuário pode pertencer a apenas uma casa.',
+        409,
+        'ALREADY_IN_HOUSEHOLD',
+      );
+    }
+
     await prisma.householdMember.create({
       data: {
         householdId: household.id,
@@ -136,6 +161,22 @@ export async function householdRoutes(app: FastifyInstance) {
     }
 
     return household;
+  });
+
+  typedApp.patch('/households/current', {
+    preHandler: [requireHousehold],
+    schema: {
+      tags: ['Households'],
+      summary: 'Renomeia a casa ativa',
+      security: [{ bearerAuth: [] }],
+      body: CreateHouseholdInputSchema,
+    },
+  }, async (request) => {
+    return prisma.household.update({
+      where: { id: request.householdId! },
+      data: { name: request.body.name },
+      select: { id: true, name: true, inviteCode: true },
+    });
   });
 
   typedApp.post('/households/current/regenerate-invite', {
