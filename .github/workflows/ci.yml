@@ -26,6 +26,9 @@ jobs:
       - name: Generate Prisma client
         run: npm run db:generate
 
+      - name: Build @hestia/shared
+        run: npm run build --workspace=@hestia/shared
+
       - name: Typecheck
         run: npm run typecheck
 
