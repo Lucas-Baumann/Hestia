@@ -137,3 +137,99 @@ export function computeProductPriceAnalytics(
     storeComparison,
   };
 }
+
+export interface HouseholdInflationMover {
+  productId: string;
+  canonicalName: string;
+  baselinePrice: number;
+  currentPrice: number;
+  variationPercent: number;
+}
+
+export interface HouseholdInflationSummary {
+  basketVariationPercent: number | null;
+  comparedProductsCount: number;
+  baselineBasketTotal: number;
+  currentBasketTotal: number;
+  risingCount: number;
+  fallingCount: number;
+  stableCount: number;
+  topRisers: HouseholdInflationMover[];
+  topFallers: HouseholdInflationMover[];
+}
+
+/**
+ * Computes the household's personal inflation index by comparing the earliest
+ * vs most recent price paid for every recurring product (>= 2 purchases).
+ */
+export function computeHouseholdInflation(
+  products: Array<{
+    id: string;
+    canonicalName: string;
+    records: ProductPriceRecord[];
+  }>,
+): HouseholdInflationSummary {
+  let baselineBasketTotal = 0;
+  let currentBasketTotal = 0;
+  let risingCount = 0;
+  let fallingCount = 0;
+  let stableCount = 0;
+  const movers: HouseholdInflationMover[] = [];
+
+  for (const product of products) {
+    if (product.records.length < 2) continue;
+
+    const sorted = [...product.records].sort(
+      (a, b) => a.purchasedAt.getTime() - b.purchasedAt.getTime(),
+    );
+    const first = sorted[0]!;
+    const last = sorted[sorted.length - 1]!;
+    if (first.unitPrice <= 0) continue;
+
+    baselineBasketTotal += first.unitPrice;
+    currentBasketTotal += last.unitPrice;
+
+    const variationPercent = Number(
+      (((last.unitPrice - first.unitPrice) / first.unitPrice) * 100).toFixed(2),
+    );
+
+    if (variationPercent > 0.5) risingCount += 1;
+    else if (variationPercent < -0.5) fallingCount += 1;
+    else stableCount += 1;
+
+    movers.push({
+      productId: product.id,
+      canonicalName: product.canonicalName,
+      baselinePrice: Number(first.unitPrice.toFixed(2)),
+      currentPrice: Number(last.unitPrice.toFixed(2)),
+      variationPercent,
+    });
+  }
+
+  const basketVariationPercent =
+    baselineBasketTotal > 0
+      ? Number((((currentBasketTotal - baselineBasketTotal) / baselineBasketTotal) * 100).toFixed(2))
+      : null;
+
+  const topRisers = movers
+    .filter((m) => m.variationPercent > 0)
+    .sort((a, b) => b.variationPercent - a.variationPercent)
+    .slice(0, 3);
+
+  const topFallers = movers
+    .filter((m) => m.variationPercent < 0)
+    .sort((a, b) => a.variationPercent - b.variationPercent)
+    .slice(0, 3);
+
+  return {
+    basketVariationPercent,
+    comparedProductsCount: movers.length,
+    baselineBasketTotal: Number(baselineBasketTotal.toFixed(2)),
+    currentBasketTotal: Number(currentBasketTotal.toFixed(2)),
+    risingCount,
+    fallingCount,
+    stableCount,
+    topRisers,
+    topFallers,
+  };
+}

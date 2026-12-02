@@ -13,7 +13,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { formatShortStoreName } from '@hestia/shared';
-import { api, type ProductPriceItemDTO } from '../../src/lib/api';
+import { api, type HouseholdInflationDTO, type ProductPriceItemDTO } from '../../src/lib/api';
 import { formatBRL } from '../../src/lib/format';
 import { useResponsiveLayout } from '../../src/hooks/useResponsiveLayout';
 import { useTheme } from '../../src/theme/ThemeContext';
@@ -24,13 +24,18 @@ export default function PricesScreen() {
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [products, setProducts] = useState<ProductPriceItemDTO[]>([]);
+  const [inflation, setInflation] = useState<HouseholdInflationDTO | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const loadProducts = useCallback(async (query?: string) => {
     setRefreshing(true);
     try {
-      const data = await api.listProductPrices(query);
+      const [data, inf] = await Promise.all([
+        api.listProductPrices(query),
+        api.getHouseholdInflation().catch(() => null),
+      ]);
       setProducts(data);
+      if (inf) setInflation(inf);
     } catch (err) {
       Alert.alert('Erro', err instanceof Error ? err.message : 'Falha ao carregar preços');
     } finally {
@@ -75,6 +80,67 @@ export default function PricesScreen() {
           />
         }
       >
+        {inflation && inflation.comparedProductsCount > 0 ? (
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: '600' }}>
+                  Inflação da Casa ({inflation.comparedProductsCount} itens recorrentes)
+                </Text>
+                <Text style={{ color: colors.textSecondary, fontSize: 11, marginTop: 2 }}>
+                  Cesta: {formatBRL(inflation.baselineBasketTotal)} →{' '}
+                  {formatBRL(inflation.currentBasketTotal)}
+                </Text>
+              </View>
+              <View
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 10,
+                  backgroundColor:
+                    (inflation.basketVariationPercent ?? 0) > 0
+                      ? `${colors.priceUp}18`
+                      : `${colors.priceDown}18`,
+                }}
+              >
+                <Text
+                  style={{
+                    color:
+                      (inflation.basketVariationPercent ?? 0) > 0
+                        ? colors.priceUp
+                        : colors.priceDown,
+                    fontSize: 16,
+                    fontWeight: '800',
+                  }}
+                >
+                  {(inflation.basketVariationPercent ?? 0) > 0 ? '▲ +' : '▼ '}
+                  {(inflation.basketVariationPercent ?? 0).toFixed(1)}%
+                </Text>
+              </View>
+            </View>
+
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
+              <Text style={{ color: colors.priceUp, fontSize: 12, fontWeight: '600' }}>
+                ▲ {inflation.risingCount} subiram
+              </Text>
+              <Text style={{ color: colors.priceDown, fontSize: 12, fontWeight: '600' }}>
+                ▼ {inflation.fallingCount} caíram
+              </Text>
+              {inflation.topRisers[0] ? (
+                <Text style={{ color: colors.textSecondary, fontSize: 11 }}>
+                  · Alta: {inflation.topRisers[0].canonicalName} (+
+                  {inflation.topRisers[0].variationPercent.toFixed(1)}%)
+                </Text>
+              ) : null}
+            </View>
+          </View>
+        ) : null}
+
         {products.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Ionicons name="pricetag-outline" size={34} color={colors.textSecondary} />

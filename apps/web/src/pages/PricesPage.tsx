@@ -11,6 +11,7 @@ import {
 import { Search, Store, Tag, TrendingDown, TrendingUp } from 'lucide-react';
 import {
   api,
+  type HouseholdInflationDTO,
   type ProductPriceDetailDTO,
   type ProductPriceItemDTO,
 } from '../lib/api';
@@ -22,6 +23,7 @@ export function PricesPage() {
   const { isDark } = useTheme();
   const [search, setSearch] = useState('');
   const [products, setProducts] = useState<ProductPriceItemDTO[]>([]);
+  const [inflation, setInflation] = useState<HouseholdInflationDTO | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ProductPriceDetailDTO | null>(null);
   const [loading, setLoading] = useState(true);
@@ -41,6 +43,10 @@ export function PricesPage() {
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    void api.getHouseholdInflation().then(setInflation).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -74,6 +80,70 @@ export function PricesPage() {
 
   return (
     <div className="space-y-5">
+      {/* Household Inflation Banner */}
+      {inflation && inflation.comparedProductsCount > 0 && (
+        <div className="p-4 rounded-2xl border border-[var(--h-border)] bg-[var(--h-surface)] grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+          <div className="md:col-span-5 flex items-center gap-3.5">
+            <IconBadge
+              icon={
+                (inflation.basketVariationPercent ?? 0) > 0 ? TrendingUp : TrendingDown
+              }
+              color={(inflation.basketVariationPercent ?? 0) > 0 ? '#EF4444' : '#10B981'}
+            />
+            <div>
+              <div className="text-xs font-medium text-[var(--h-text-secondary)]">
+                Inflação da Casa ({inflation.comparedProductsCount} itens recorrentes)
+              </div>
+              <div className="flex items-baseline gap-2 mt-0.5">
+                <span
+                  className={`text-2xl font-bold tabular-nums ${
+                    (inflation.basketVariationPercent ?? 0) > 0
+                      ? 'text-[#EF4444]'
+                      : (inflation.basketVariationPercent ?? 0) < 0
+                        ? 'text-[#10B981]'
+                        : ''
+                  }`}
+                >
+                  {(inflation.basketVariationPercent ?? 0) > 0 ? '+' : ''}
+                  {(inflation.basketVariationPercent ?? 0).toFixed(1)}%
+                </span>
+                <span className="text-xs text-[var(--h-text-secondary)]">
+                  Cesta: {formatCurrency(inflation.baselineBasketTotal)} →{' '}
+                  {formatCurrency(inflation.currentBasketTotal)}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="md:col-span-7 flex flex-wrap items-center gap-2 md:justify-end text-xs">
+            <span className="px-2.5 py-1 rounded-full bg-[#EF4444]/10 text-[#EF4444] font-semibold">
+              ▲ {inflation.risingCount} subiram
+            </span>
+            <span className="px-2.5 py-1 rounded-full bg-[#10B981]/10 text-[#10B981] font-semibold">
+              ▼ {inflation.fallingCount} caíram
+            </span>
+            {inflation.topRisers[0] && (
+              <span className="px-2.5 py-1 rounded-full border border-[var(--h-border)] bg-[var(--h-elevated)] text-[var(--h-text-secondary)]">
+                Maior alta:{' '}
+                <strong className="text-[#EF4444]">
+                  {inflation.topRisers[0].canonicalName} (+
+                  {inflation.topRisers[0].variationPercent.toFixed(1)}%)
+                </strong>
+              </span>
+            )}
+            {inflation.topFallers[0] && (
+              <span className="px-2.5 py-1 rounded-full border border-[var(--h-border)] bg-[var(--h-elevated)] text-[var(--h-text-secondary)]">
+                Maior queda:{' '}
+                <strong className="text-[#10B981]">
+                  {inflation.topFallers[0].canonicalName} (
+                  {inflation.topFallers[0].variationPercent.toFixed(1)}%)
+                </strong>
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Search Bar */}
       <div className="relative max-w-md">
         <Search

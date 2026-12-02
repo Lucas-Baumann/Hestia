@@ -9,7 +9,10 @@ import {
 import { prisma } from '../../config/prisma.js';
 import { requireHousehold } from '../../lib/auth.js';
 import { AppError } from '../../lib/errors.js';
-import { computeProductPriceAnalytics } from './price-analytics.service.js';
+import {
+  computeHouseholdInflation,
+  computeProductPriceAnalytics,
+} from './price-analytics.service.js';
 
 export async function productRoutes(app: FastifyInstance) {
   const typedApp = app.withTypeProvider<ZodTypeProvider>();
@@ -75,6 +78,47 @@ export async function productRoutes(app: FastifyInstance) {
 
     return analyzed.sort(
       (a, b) => b.analytics.purchaseCount - a.analytics.purchaseCount,
+    );
+  });
+
+  typedApp.get('/products/inflation', {
+    preHandler: [requireHousehold],
+    schema: {
+      tags: ['Products & Prices'],
+      summary: 'Calcula o indicador de Inflação da Casa com base na cesta de produtos recorrentes',
+      security: [{ bearerAuth: [] }],
+    },
+  }, async (request) => {
+    const products = await prisma.product.findMany({
+      where: {
+        householdId: request.householdId!,
+        receiptItems: { some: {} },
+      },
+      include: {
+        receiptItems: {
+          include: {
+            receipt: {
+              select: {
+                purchasedAt: true,
+                store: { select: { id: true, name: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    return computeHouseholdInflation(
+      products.map((product) => ({
+        id: product.id,
+        canonicalName: product.canonicalName,
+        records: product.receiptItems.map((item) => ({
+          unitPrice: Number(item.unitPrice),
+          purchasedAt: item.receipt.purchasedAt,
+          storeId: item.receipt.store.id,
+          storeName: item.receipt.store.name,
+        })),
+      })),
     );
   });
 

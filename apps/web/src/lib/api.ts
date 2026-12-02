@@ -194,6 +194,30 @@ export interface ShoppingListResponseDTO {
   };
 }
 
+export interface HouseholdInflationDTO {
+  basketVariationPercent: number | null;
+  comparedProductsCount: number;
+  baselineBasketTotal: number;
+  currentBasketTotal: number;
+  risingCount: number;
+  fallingCount: number;
+  stableCount: number;
+  topRisers: Array<{
+    productId: string;
+    canonicalName: string;
+    baselinePrice: number;
+    currentPrice: number;
+    variationPercent: number;
+  }>;
+  topFallers: Array<{
+    productId: string;
+    canonicalName: string;
+    baselinePrice: number;
+    currentPrice: number;
+    variationPercent: number;
+  }>;
+}
+
 let authToken: string | null = localStorage.getItem(TOKEN_KEY);
 let householdId: string | null = localStorage.getItem(HOUSEHOLD_KEY);
 let demoMode: boolean = localStorage.getItem(DEMO_KEY) === 'true';
@@ -424,6 +448,55 @@ export const api = {
       return DEMO_PRODUCTS.find((p) => p.id === id) ?? DEMO_PRODUCTS[0];
     }
     return request<ProductPriceDetailDTO>(`/products/${id}/prices`);
+  },
+  getHouseholdInflation: async (): Promise<HouseholdInflationDTO> => {
+    if (demoMode) {
+      let baseline = 0;
+      let current = 0;
+      let risingCount = 0;
+      let fallingCount = 0;
+      let stableCount = 0;
+      const movers: HouseholdInflationDTO['topRisers'] = [];
+
+      for (const p of DEMO_PRODUCTS) {
+        if (p.history.length < 2) continue;
+        const first = p.history[0].unitPrice;
+        const last = p.history[p.history.length - 1].unitPrice;
+        baseline += first;
+        current += last;
+        const variationPercent = Number((((last - first) / first) * 100).toFixed(2));
+        if (variationPercent > 0.5) risingCount += 1;
+        else if (variationPercent < -0.5) fallingCount += 1;
+        else stableCount += 1;
+        movers.push({
+          productId: p.id,
+          canonicalName: p.canonicalName,
+          baselinePrice: first,
+          currentPrice: last,
+          variationPercent,
+        });
+      }
+
+      return {
+        basketVariationPercent:
+          baseline > 0 ? Number((((current - baseline) / baseline) * 100).toFixed(2)) : null,
+        comparedProductsCount: movers.length,
+        baselineBasketTotal: Number(baseline.toFixed(2)),
+        currentBasketTotal: Number(current.toFixed(2)),
+        risingCount,
+        fallingCount,
+        stableCount,
+        topRisers: movers
+          .filter((m) => m.variationPercent > 0)
+          .sort((a, b) => b.variationPercent - a.variationPercent)
+          .slice(0, 3),
+        topFallers: movers
+          .filter((m) => m.variationPercent < 0)
+          .sort((a, b) => a.variationPercent - b.variationPercent)
+          .slice(0, 3),
+      };
+    }
+    return request<HouseholdInflationDTO>('/products/inflation');
   },
 
   // Shopping List

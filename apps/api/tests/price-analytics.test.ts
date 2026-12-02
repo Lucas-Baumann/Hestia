@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { computeProductPriceAnalytics } from '../src/modules/products/price-analytics.service.js';
+import {
+  computeHouseholdInflation,
+  computeProductPriceAnalytics,
+} from '../src/modules/products/price-analytics.service.js';
 
 describe('computeProductPriceAnalytics', () => {
   it('returns null analytics for products with no purchase history', () => {
@@ -63,5 +66,45 @@ describe('computeProductPriceAnalytics', () => {
     ]);
 
     expect(analytics.variationPercent).toBe(-10);
+  });
+});
+
+describe('computeHouseholdInflation', () => {
+  it('calculates basket inflation and top risers/fallers across recurring products', () => {
+    const inflation = computeHouseholdInflation([
+      {
+        id: 'p1',
+        canonicalName: 'Azeite 500ml',
+        records: [
+          { unitPrice: 30, purchasedAt: new Date('2026-09-01Z'), storeId: 's1', storeName: 'A' },
+          { unitPrice: 36, purchasedAt: new Date('2026-11-01Z'), storeId: 's1', storeName: 'A' },
+        ],
+      },
+      {
+        id: 'p2',
+        canonicalName: 'Café 500g',
+        records: [
+          { unitPrice: 20, purchasedAt: new Date('2026-09-01Z'), storeId: 's1', storeName: 'A' },
+          { unitPrice: 18, purchasedAt: new Date('2026-11-01Z'), storeId: 's1', storeName: 'A' },
+        ],
+      },
+      {
+        id: 'p3',
+        canonicalName: 'Item único (ignorado)',
+        records: [
+          { unitPrice: 50, purchasedAt: new Date('2026-11-01Z'), storeId: 's1', storeName: 'A' },
+        ],
+      },
+    ]);
+
+    // Baseline = 30 + 20 = 50; Current = 36 + 18 = 54 -> +8%
+    expect(inflation.comparedProductsCount).toBe(2);
+    expect(inflation.baselineBasketTotal).toBe(50);
+    expect(inflation.currentBasketTotal).toBe(54);
+    expect(inflation.basketVariationPercent).toBe(8);
+    expect(inflation.risingCount).toBe(1);
+    expect(inflation.fallingCount).toBe(1);
+    expect(inflation.topRisers[0]?.canonicalName).toBe('Azeite 500ml');
+    expect(inflation.topFallers[0]?.canonicalName).toBe('Café 500g');
   });
 });
