@@ -29,6 +29,11 @@ import {
   shiftMonth,
 } from '../../src/lib/format';
 import { useResponsiveLayout } from '../../src/hooks/useResponsiveLayout';
+import {
+  getBillAlertsEnabled,
+  setBillAlertsEnabled,
+  syncBillDueNotifications,
+} from '../../src/lib/notifications';
 import { useTheme } from '../../src/theme/ThemeContext';
 
 export default function BillsScreen() {
@@ -41,6 +46,7 @@ export default function BillsScreen() {
   const [recurring, setRecurring] = useState<RecurringBillDTO[]>([]);
   const [categories, setCategories] = useState<CategoryDTO[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [alertsEnabled, setAlertsEnabled] = useState(false);
 
   // Variable-amount modal (save only OR save & pay)
   const [payingExpense, setPayingExpense] = useState<ExpenseDTO | null>(null);
@@ -67,6 +73,11 @@ export default function BillsScreen() {
       setExpenses(expList);
       setRecurring(recList);
       setCategories(catList);
+      const isAlertsOn = await getBillAlertsEnabled();
+      setAlertsEnabled(isAlertsOn);
+      if (isAlertsOn) {
+        void syncBillDueNotifications(expList);
+      }
       if (!selectedCategoryId && catList[0]) {
         setSelectedCategoryId(catList[0].id);
       }
@@ -82,6 +93,30 @@ export default function BillsScreen() {
       void loadData();
     }, [loadData]),
   );
+
+  async function handleToggleAlerts() {
+    const next = !alertsEnabled;
+    const granted = await setBillAlertsEnabled(next);
+    setAlertsEnabled(granted);
+    if (next && !granted) {
+      Alert.alert(
+        'Permissão necessária',
+        'Ative as notificações nas configurações do aparelho para receber alertas de vencimento.',
+      );
+      return;
+    }
+    if (granted) {
+      const count = await syncBillDueNotifications(expenses);
+      Alert.alert(
+        'Alertas ativados',
+        count > 0
+          ? `${count} lembrete(s) de vencimento agendados para suas contas em aberto.`
+          : 'Alertas ativados! Novas contas a vencer receberão lembretes 2 dias antes e no dia.',
+      );
+    } else {
+      Alert.alert('Alertas desativados', 'Os lembretes locais de vencimento foram cancelados.');
+    }
+  }
 
   function resetForm() {
     setEditingRecurring(null);
@@ -283,8 +318,27 @@ export default function BillsScreen() {
   return (
     <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: colors.background }]}>
       <View style={[styles.topSection, contentContainer]}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <Text style={[styles.screenTitle, { color: colors.textPrimary }]}>Contas & Gastos</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <Text style={[styles.screenTitle, { color: colors.textPrimary, flex: 1 }]}>Contas & Gastos</Text>
+          <Pressable
+            onPress={() => void handleToggleAlerts()}
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: alertsEnabled ? `${colors.priceDown}66` : colors.border,
+              backgroundColor: alertsEnabled ? `${colors.priceDown}18` : colors.surface,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Ionicons
+              name={alertsEnabled ? 'notifications' : 'notifications-outline'}
+              size={18}
+              color={alertsEnabled ? colors.priceDown : colors.textSecondary}
+            />
+          </Pressable>
           <Pressable
             onPress={() => router.push('/boleto')}
             style={({ pressed }) => ({
