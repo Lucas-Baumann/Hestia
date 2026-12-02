@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { CheckSquare, Plus, ShoppingCart, Square, Trash2 } from 'lucide-react';
+import { CheckSquare, Plus, ShoppingCart, Square, Store, Trash2 } from 'lucide-react';
 import {
   api,
   type ProductPriceItemDTO,
@@ -140,6 +140,55 @@ export function ShoppingListPage() {
           </div>
         </div>
       </div>
+
+      {/* Best Store Recommendation */}
+      {data.storeRecommendation && (
+        <div className="p-4 rounded-2xl border border-[#10B981]/40 bg-[#10B981]/8 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 rounded-xl bg-[#10B981]/15 text-[#10B981]">
+                <Store size={18} />
+              </div>
+              <div>
+                <div className="text-xs font-medium text-[#10B981]">
+                  Provável melhor mercado para esta lista
+                </div>
+                <div className="text-base font-bold">
+                  {data.storeRecommendation.bestStore.storeName}{' '}
+                  <span className="text-sm font-semibold text-[#10B981] tabular-nums">
+                    · {formatCurrency(data.storeRecommendation.bestStore.projectedTotal)}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {data.storeRecommendation.savingsVsWorst > 0 && (
+              <span className="px-3 py-1 rounded-full bg-[#10B981]/15 text-[#10B981] text-xs font-semibold">
+                Economia estimada de {formatCurrency(data.storeRecommendation.savingsVsWorst)}
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap gap-2 text-xs">
+            {data.storeRecommendation.ranking.map((opt, idx) => (
+              <div
+                key={opt.storeId}
+                className={`px-3 py-1.5 rounded-xl border ${
+                  idx === 0
+                    ? 'border-[#10B981]/50 bg-[#10B981]/12 text-[var(--h-text-primary)] font-semibold'
+                    : 'border-[var(--h-border)] bg-[var(--h-surface)] text-[var(--h-text-secondary)]'
+                }`}
+              >
+                {idx + 1}º {opt.storeName}:{' '}
+                <strong className="tabular-nums">{formatCurrency(opt.projectedTotal)}</strong>{' '}
+                <span className="opacity-75">
+                  ({opt.matchedItemsCount}/{opt.totalItemsEvaluated} itens)
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Quick Add Form */}
       <div className="p-4 rounded-2xl border border-[var(--h-border)] bg-[var(--h-surface)] space-y-3">

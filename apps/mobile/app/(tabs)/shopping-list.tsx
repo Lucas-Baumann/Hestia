@@ -18,6 +18,7 @@ import {
   ApiError,
   type ProductPriceItemDTO,
   type ShoppingItemDTO,
+  type ShoppingStoreRecommendationDTO,
 } from '../../src/lib/api';
 import { formatBRL } from '../../src/lib/format';
 import {
@@ -39,6 +40,7 @@ export default function ShoppingListScreen() {
   const householdId = activeHousehold?.id ?? 'default';
 
   const [items, setItems] = useState<ShoppingItemDTO[]>([]);
+  const [storeRec, setStoreRec] = useState<ShoppingStoreRecommendationDTO | null>(null);
   const [products, setProducts] = useState<ProductPriceItemDTO[]>([]);
   const [newName, setNewName] = useState('');
   const [newQty, setNewQty] = useState(1);
@@ -79,6 +81,7 @@ export default function ShoppingListScreen() {
 
         const res = await api.listShoppingItems();
         setItems(res.items);
+        setStoreRec(res.storeRecommendation ?? null);
         setOffline(false);
         setPendingCount(0);
         if (!isDemo) {
@@ -480,6 +483,64 @@ export default function ShoppingListScreen() {
             />
           </View>
         </View>
+
+        {/* Best Store Recommendation */}
+        {storeRec ? (
+          <View
+            style={[
+              styles.summaryCard,
+              {
+                backgroundColor: `${colors.priceDown}12`,
+                borderColor: `${colors.priceDown}55`,
+              },
+            ]}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: colors.priceDown, fontSize: 11, fontWeight: '700' }}>
+                  PROVÁVEL MELHOR MERCADO PARA ESTA LISTA
+                </Text>
+                <Text style={{ color: colors.textPrimary, fontSize: 16, fontWeight: '800', marginTop: 2 }}>
+                  {storeRec.bestStore.storeName} · {formatBRL(storeRec.bestStore.projectedTotal)}
+                </Text>
+              </View>
+              {storeRec.savingsVsWorst > 0 ? (
+                <View
+                  style={{
+                    backgroundColor: `${colors.priceDown}22`,
+                    paddingHorizontal: 8,
+                    paddingVertical: 4,
+                    borderRadius: 999,
+                  }}
+                >
+                  <Text style={{ color: colors.priceDown, fontSize: 11, fontWeight: '700' }}>
+                    -{formatBRL(storeRec.savingsVsWorst)}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {storeRec.ranking.map((opt, idx) => (
+                <View
+                  key={opt.storeId}
+                  style={{
+                    paddingHorizontal: 8,
+                    paddingVertical: 4,
+                    borderRadius: 8,
+                    borderWidth: 1,
+                    borderColor: idx === 0 ? `${colors.priceDown}66` : colors.border,
+                    backgroundColor: colors.surface,
+                  }}
+                >
+                  <Text style={{ color: colors.textPrimary, fontSize: 11, fontWeight: idx === 0 ? '700' : '500' }}>
+                    {idx + 1}º {opt.storeName}: {formatBRL(opt.projectedTotal)} ({opt.matchedItemsCount}/{opt.totalItemsEvaluated})
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
 
         {/* Quick Add Bar */}
         <View

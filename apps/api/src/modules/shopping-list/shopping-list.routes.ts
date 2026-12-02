@@ -10,6 +10,7 @@ import {
 import { prisma } from '../../config/prisma.js';
 import { requireHousehold } from '../../lib/auth.js';
 import { AppError } from '../../lib/errors.js';
+import { computeBestStoreForShoppingList } from './shopping-optimizer.service.js';
 
 async function getLatestProductPrice(productId: string) {
   const latestItem = await prisma.receiptItem.findFirst({
@@ -120,6 +121,46 @@ export async function shoppingListRoutes(app: FastifyInstance) {
       };
     });
 
+    const linkedProductIds = Array.from(
+      new Set(items.map((i) => i.productId).filter((id): id is string => id !== null)),
+    );
+
+    const priceRecords =
+      linkedProductIds.length > 0
+        ? await prisma.receiptItem.findMany({
+            where: {
+              productId: { in: linkedProductIds },
+              receipt: { householdId },
+            },
+            select: {
+              productId: true,
+              unitPrice: true,
+              receipt: {
+                select: {
+                  purchasedAt: true,
+                  store: { select: { id: true, name: true } },
+                },
+              },
+            },
+          })
+        : [];
+
+    const storeRecommendation = computeBestStoreForShoppingList(
+      items.map((i) => ({
+        productId: i.productId,
+        quantity: i.quantity,
+        fallbackUnitPrice: i.estimatedUnitPrice,
+        checked: i.checked,
+      })),
+      priceRecords.map((r) => ({
+        productId: r.productId,
+        storeId: r.receipt.store.id,
+        storeName: r.receipt.store.name,
+        unitPrice: Number(r.unitPrice),
+        purchasedAt: r.receipt.purchasedAt,
+      })),
+    );
+
     return {
       items,
       summary: {
@@ -130,6 +171,7 @@ export async function shoppingListRoutes(app: FastifyInstance) {
         checkedTotal: Number(checkedTotal.toFixed(2)),
         remainingTotal: Number(remainingTotal.toFixed(2)),
       },
+      storeRecommendation,
     };
   });
 

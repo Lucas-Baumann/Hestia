@@ -325,9 +325,28 @@ export interface ShoppingListSummaryDTO {
   remainingTotal: number;
 }
 
+export interface ShoppingStoreRecommendationDTO {
+  bestStore: {
+    storeId: string;
+    storeName: string;
+    matchedItemsCount: number;
+    totalItemsEvaluated: number;
+    projectedTotal: number;
+  };
+  savingsVsWorst: number;
+  ranking: Array<{
+    storeId: string;
+    storeName: string;
+    matchedItemsCount: number;
+    totalItemsEvaluated: number;
+    projectedTotal: number;
+  }>;
+}
+
 export interface ShoppingListResponseDTO {
   items: ShoppingItemDTO[];
   summary: ShoppingListSummaryDTO;
+  storeRecommendation?: ShoppingStoreRecommendationDTO | null;
 }
 
 export interface HouseholdInflationDTO {
@@ -816,6 +835,61 @@ export const api = {
           remainingTotal += sub;
         }
       }
+      const activeItems = sorted.some((i) => !i.checked)
+        ? sorted.filter((i) => !i.checked)
+        : sorted;
+      const comparable = activeItems.filter((i) => i.productId !== null);
+      const storeNames = new Map<string, string>();
+      const storePrices = new Map<string, number>();
+
+      for (const p of DEMO_PRODUCTS) {
+        for (const sc of p.analytics.storeComparison) {
+          storeNames.set(sc.storeId, sc.storeName);
+          storePrices.set(`${sc.storeId}::${p.id}`, sc.lastPrice);
+        }
+      }
+
+      const ranking: ShoppingStoreRecommendationDTO['ranking'] = [];
+      for (const [storeId, storeName] of storeNames.entries()) {
+        let matchedItemsCount = 0;
+        let projectedTotal = 0;
+        for (const item of comparable) {
+          const sp = storePrices.get(`${storeId}::${item.productId}`);
+          if (sp !== undefined) {
+            matchedItemsCount += 1;
+            projectedTotal += sp * item.quantity;
+          } else if (item.estimatedUnitPrice !== null) {
+            projectedTotal += item.estimatedUnitPrice * item.quantity;
+          }
+        }
+        if (matchedItemsCount > 0) {
+          ranking.push({
+            storeId,
+            storeName,
+            matchedItemsCount,
+            totalItemsEvaluated: comparable.length,
+            projectedTotal: Number(projectedTotal.toFixed(2)),
+          });
+        }
+      }
+      ranking.sort(
+        (a, b) => a.projectedTotal - b.projectedTotal || b.matchedItemsCount - a.matchedItemsCount,
+      );
+
+      const storeRecommendation: ShoppingStoreRecommendationDTO | null =
+        ranking.length >= 2
+          ? {
+              bestStore: ranking[0]!,
+              savingsVsWorst: Number(
+                Math.max(
+                  0,
+                  ranking[ranking.length - 1]!.projectedTotal - ranking[0]!.projectedTotal,
+                ).toFixed(2),
+              ),
+              ranking: ranking.slice(0, 4),
+            }
+          : null;
+
       return {
         items: sorted,
         summary: {
@@ -826,6 +900,7 @@ export const api = {
           checkedTotal: Number(checkedTotal.toFixed(2)),
           remainingTotal: Number(remainingTotal.toFixed(2)),
         },
+        storeRecommendation,
       };
     }
     return request<ShoppingListResponseDTO>('/shopping-list');
