@@ -28,7 +28,7 @@ import {
 import { useTheme } from '../../src/theme/ThemeContext';
 
 export default function DashboardScreen() {
-  const { activeHousehold, isDemo, logout } = useAuth();
+  const { activeHousehold, isDemo, isDemoOnlyBuild, logout } = useAuth();
   const { colors, mode, toggleTheme } = useTheme();
   const { isTablet, contentContainer, modalContainer } = useResponsiveLayout();
   const router = useRouter();
@@ -134,12 +134,14 @@ export default function DashboardScreen() {
             >
               <Ionicons name={mode === 'dark' ? 'sunny-outline' : 'moon-outline'} size={18} color={colors.textPrimary} />
             </Pressable>
-            <Pressable
-              onPress={logout}
-              style={[styles.iconBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
-            >
-              <Ionicons name="log-out-outline" size={18} color={colors.textSecondary} />
-            </Pressable>
+            {!isDemoOnlyBuild ? (
+              <Pressable
+                onPress={logout}
+                style={[styles.iconBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+              >
+                <Ionicons name="log-out-outline" size={18} color={colors.textSecondary} />
+              </Pressable>
+            ) : null}
           </View>
         </View>
 

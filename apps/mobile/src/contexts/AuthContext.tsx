@@ -13,6 +13,7 @@ import { DEMO_ME } from '../lib/demo-data';
 
 const TOKEN_KEY = 'hestia_jwt_token';
 const HOUSEHOLD_KEY = 'hestia_household_id';
+export const IS_DEMO_ONLY_BUILD = process.env.EXPO_PUBLIC_DEMO_ONLY === 'true';
 
 async function getStored(key: string): Promise<string | null> {
   if (Platform.OS === 'web') {
@@ -40,6 +41,7 @@ async function deleteStored(key: string): Promise<void> {
 interface AuthContextValue {
   isLoading: boolean;
   isDemo: boolean;
+  isDemoOnlyBuild: boolean;
   user: UserDTO | null;
   households: HouseholdSummaryDTO[];
   activeHousehold: HouseholdSummaryDTO | null;
@@ -88,7 +90,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let mounted = true;
     (async () => {
       try {
-        const storedDemo = await getStored(DEMO_KEY);
+        const storedDemo = IS_DEMO_ONLY_BUILD ? 'true' : await getStored(DEMO_KEY);
         if (storedDemo === 'true') {
           setApiDemoMode(true);
           setIsDemo(true);
@@ -208,6 +210,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         isLoading,
         isDemo,
+        isDemoOnlyBuild: IS_DEMO_ONLY_BUILD,
         user,
         households,
         activeHousehold,
