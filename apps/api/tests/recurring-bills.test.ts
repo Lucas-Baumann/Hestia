@@ -61,4 +61,22 @@ describe('recurring-bills.service', () => {
     });
     expect(entries[1]?.dueDate.toISOString().slice(0, 10)).toBe('2026-11-20');
   });
+
+  it('does not generate recurring bills retroactively for months earlier than createdAt', () => {
+    const decemberBill = {
+      id: 'bill-dec',
+      householdId: 'hh-1',
+      categoryId: 'cat-housing',
+      name: 'Aluguel',
+      dueDay: 10,
+      isVariableAmount: false,
+      defaultAmount: 1850,
+      createdAt: new Date('2026-12-02T12:00:00.000Z'),
+    };
+
+    expect(buildMonthlyBillEntries([decemberBill], '2026-11')).toHaveLength(0);
+    expect(buildMonthlyBillEntries([decemberBill], '2026-07')).toHaveLength(0);
+    expect(buildMonthlyBillEntries([decemberBill], '2026-12')).toHaveLength(1);
+    expect(buildMonthlyBillEntries([decemberBill], '2027-01')).toHaveLength(1);
+  });
 });

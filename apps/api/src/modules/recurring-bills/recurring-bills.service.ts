@@ -9,6 +9,7 @@ export interface RecurringBillTemplate {
   dueDay: number;
   isVariableAmount: boolean;
   defaultAmount: number | null;
+  createdAt?: Date;
 }
 
 export interface GeneratedMonthlyExpensePayload {
@@ -39,6 +40,7 @@ export function clampDueDateForMonth(referenceMonth: string, dueDay: number): Da
 
 /**
  * Pure domain function that maps active recurring bills into monthly expense payloads.
+ * - Bills are never applied retroactively to months earlier than their creation month.
  * - Variable bills start with status AWAITING_AMOUNT and amount = null.
  * - Fixed bills start with status PENDING and amount = defaultAmount.
  */
@@ -46,16 +48,22 @@ export function buildMonthlyBillEntries(
   bills: RecurringBillTemplate[],
   referenceMonth: string,
 ): GeneratedMonthlyExpensePayload[] {
-  return bills.map((bill) => ({
-    householdId: bill.householdId,
-    categoryId: bill.categoryId,
-    recurringBillId: bill.id,
-    title: bill.name,
-    amount: bill.isVariableAmount ? null : bill.defaultAmount,
-    dueDate: clampDueDateForMonth(referenceMonth, bill.dueDay),
-    referenceMonth,
-    status: bill.isVariableAmount ? 'AWAITING_AMOUNT' : 'PENDING',
-  }));
+  return bills
+    .filter((bill) => {
+      if (!bill.createdAt) return true;
+      const startMonth = getCurrentReferenceMonth(bill.createdAt);
+      return referenceMonth >= startMonth;
+    })
+    .map((bill) => ({
+      householdId: bill.householdId,
+      categoryId: bill.categoryId,
+      recurringBillId: bill.id,
+      title: bill.name,
+      amount: bill.isVariableAmount ? null : bill.defaultAmount,
+      dueDate: clampDueDateForMonth(referenceMonth, bill.dueDay),
+      referenceMonth,
+      status: bill.isVariableAmount ? 'AWAITING_AMOUNT' : 'PENDING',
+    }));
 }
 
 export async function generateMonthlyBillsForHousehold(
@@ -86,7 +94,10 @@ export async function generateMonthlyBillsForHousehold(
   });
 
   const existingBillIds = new Set(existing.map((e) => e.recurringBillId));
-  const pendingBills = activeBills.filter((bill) => !existingBillIds.has(bill.id));
+  const eligibleBills = activeBills.filter(
+    (bill) => referenceMonth >= getCurrentReferenceMonth(bill.createdAt),
+  );
+  const pendingBills = eligibleBills.filter((bill) => !existingBillIds.has(bill.id));
 
   const payloads = buildMonthlyBillEntries(
     pendingBills.map((b) => ({
@@ -97,6 +108,7 @@ export async function generateMonthlyBillsForHousehold(
       dueDay: b.dueDay,
       isVariableAmount: b.isVariableAmount,
       defaultAmount: b.defaultAmount ? Number(b.defaultAmount) : null,
+      createdAt: b.createdAt,
     })),
     referenceMonth,
   );
