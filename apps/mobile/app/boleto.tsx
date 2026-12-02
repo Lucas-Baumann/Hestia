@@ -24,8 +24,25 @@ import { useTheme } from '../src/theme/ThemeContext';
 
 type Step = 'capture' | 'confirm';
 
+const INSTALLMENT_PRESETS = [1, 2, 3, 4, 6, 10, 12] as const;
+
 function getTodayIsoDate(): string {
   return new Date().toISOString().slice(0, 10);
+}
+
+function addMonthsClamped(baseIsoDate: string, monthOffset: number): Date {
+  const [y, m, d] = baseIsoDate.split('-').map(Number);
+  const baseYear = y ?? 2026;
+  const baseMonthIdx = (m ?? 1) - 1;
+  const baseDay = d ?? 1;
+
+  const targetMonthTotal = baseYear * 12 + baseMonthIdx + monthOffset;
+  const targetYear = Math.floor(targetMonthTotal / 12);
+  const targetMonthIdx = targetMonthTotal % 12;
+  const lastDay = new Date(Date.UTC(targetYear, targetMonthIdx + 1, 0)).getUTCDate();
+  const clampedDay = Math.min(baseDay, lastDay);
+
+  return new Date(Date.UTC(targetYear, targetMonthIdx, clampedDay, 12, 0, 0));
 }
 
 export default function BoletoScannerScreen() {
@@ -48,6 +65,9 @@ export default function BoletoScannerScreen() {
   const [selectedCategoryId, setSelectedCategoryId] = useState('');
   const [unpaidBills, setUnpaidBills] = useState<ExpenseDTO[]>([]);
   const [selectedExpenseId, setSelectedExpenseId] = useState('');
+  const [installments, setInstallments] = useState(1);
+  const [customInstallmentsMode, setCustomInstallmentsMode] = useState(false);
+  const [customInstallmentsText, setCustomInstallmentsText] = useState('');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -110,6 +130,9 @@ export default function BoletoScannerScreen() {
     setAmountText(boleto.amount ? boleto.amount.toFixed(2).replace('.', ',') : '');
     const resolvedDate = boleto.dueDate ?? getTodayIsoDate();
     setDueDateText(resolvedDate);
+    setInstallments(1);
+    setCustomInstallmentsMode(false);
+    setCustomInstallmentsText('');
 
     // Suggest matching category if available
     const matchedCat = categories.find(
@@ -195,13 +218,35 @@ export default function BoletoScannerScreen() {
           setSaving(false);
           return;
         }
-        await api.createExpense({
-          categoryId: catId,
-          title: title.trim(),
-          amount: numericAmount,
-          dueDate,
-          status: markAsPaid ? 'PAID' : 'PENDING',
-        });
+
+        const totalInstallments =
+          parsed?.type === 'BANK'
+            ? customInstallmentsMode
+              ? Math.max(1, Math.min(120, Number.parseInt(customInstallmentsText, 10) || 1))
+              : installments
+            : 1;
+
+        if (totalInstallments <= 1) {
+          await api.createExpense({
+            categoryId: catId,
+            title: title.trim(),
+            amount: numericAmount,
+            dueDate,
+            status: markAsPaid ? 'PAID' : 'PENDING',
+          });
+        } else {
+          const baseTitle = title.trim();
+          const trimmedDate = dueDateText.trim();
+          for (let i = 0; i < totalInstallments; i += 1) {
+            await api.createExpense({
+              categoryId: catId,
+              title: `${baseTitle} (${i + 1}/${totalInstallments})`,
+              amount: numericAmount,
+              dueDate: addMonthsClamped(trimmedDate, i),
+              status: i === 0 && markAsPaid ? 'PAID' : 'PENDING',
+            });
+          }
+        }
       }
 
       router.back();
@@ -520,6 +565,108 @@ export default function BoletoScannerScreen() {
                       })}
                     </View>
                   </View>
+
+                  {parsed?.type === 'BANK' ? (
+                    <View style={styles.field}>
+                      <Text style={[styles.label, { color: colors.textSecondary }]}>
+                        Parcelamento (repetir nos próximos meses)
+                      </Text>
+                      <View style={styles.chipWrap}>
+                        {INSTALLMENT_PRESETS.map((qty) => {
+                          const active = !customInstallmentsMode && installments === qty;
+                          return (
+                            <Pressable
+                              key={qty}
+                              onPress={() => {
+                                setCustomInstallmentsMode(false);
+                                setInstallments(qty);
+                              }}
+                              style={[
+                                styles.chip,
+                                {
+                                  borderColor: active ? colors.primary : colors.border,
+                                  backgroundColor: active
+                                    ? `${colors.primary}20`
+                                    : colors.background,
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={{
+                                  color: active ? colors.primary : colors.textPrimary,
+                                  fontWeight: '700',
+                                  fontSize: 12,
+                                }}
+                              >
+                                {qty === 1 ? '1x (À vista)' : `${qty}x`}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                        <Pressable
+                          onPress={() => {
+                            setCustomInstallmentsMode(true);
+                            if (!customInstallmentsText) setCustomInstallmentsText('15');
+                          }}
+                          style={[
+                            styles.chip,
+                            {
+                              borderColor: customInstallmentsMode ? colors.primary : colors.border,
+                              backgroundColor: customInstallmentsMode
+                                ? `${colors.primary}20`
+                                : colors.background,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={{
+                              color: customInstallmentsMode ? colors.primary : colors.textPrimary,
+                              fontWeight: '700',
+                              fontSize: 12,
+                            }}
+                          >
+                            +12x (Outro)
+                          </Text>
+                        </Pressable>
+                      </View>
+
+                      {customInstallmentsMode ? (
+                        <TextInput
+                          value={customInstallmentsText}
+                          onChangeText={(t) => setCustomInstallmentsText(t.replace(/\D/g, '').slice(0, 3))}
+                          placeholder="Quantidade de parcelas (ex.: 18, 24, 36)"
+                          placeholderTextColor={colors.textSecondary}
+                          keyboardType="number-pad"
+                          style={[
+                            styles.input,
+                            {
+                              backgroundColor: colors.background,
+                              borderColor: colors.primary,
+                              color: colors.textPrimary,
+                              marginTop: 4,
+                            },
+                          ]}
+                        />
+                      ) : null}
+
+                      {(customInstallmentsMode
+                        ? Number.parseInt(customInstallmentsText, 10) || 1
+                        : installments) > 1 ? (
+                        <Text style={{ color: colors.textSecondary, fontSize: 11 }}>
+                          Serão lançadas{' '}
+                          {customInstallmentsMode
+                            ? Number.parseInt(customInstallmentsText, 10) || 1
+                            : installments}{' '}
+                          parcelas mensais (1/
+                          {customInstallmentsMode
+                            ? Number.parseInt(customInstallmentsText, 10) || 1
+                            : installments}{' '}
+                          até o final). Apenas a 1ª parcela será marcada como paga se escolher
+                          "Salvar e Pagar".
+                        </Text>
+                      ) : null}
+                    </View>
+                  ) : null}
                 </>
               )}
 
