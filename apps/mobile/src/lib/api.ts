@@ -15,6 +15,7 @@ import {
   DEMO_RECEIPT_DETAILS,
   DEMO_RECEIPTS,
   DEMO_RECURRING_BILLS,
+  DEMO_SHOPPING_ITEMS,
   getDemoExpenses,
   getDemoSummary,
 } from './demo-data';
@@ -295,6 +296,36 @@ export interface ProductPriceDetailDTO extends ProductPriceItemDTO {
     unitPrice: number;
     totalPrice: number;
   }>;
+}
+
+export interface ShoppingItemDTO {
+  id: string;
+  name: string;
+  quantity: number;
+  unit: string | null;
+  productId: string | null;
+  estimatedUnitPrice: number | null;
+  estimatedSubtotal: number | null;
+  lastStoreName: string | null;
+  checked: boolean;
+  checkedAt: string | null;
+  createdAt: string;
+  addedByUser?: { id: string; name: string } | null;
+  checkedByUser?: { id: string; name: string } | null;
+}
+
+export interface ShoppingListSummaryDTO {
+  totalItems: number;
+  checkedCount: number;
+  remainingCount: number;
+  estimatedTotal: number;
+  checkedTotal: number;
+  remainingTotal: number;
+}
+
+export interface ShoppingListResponseDTO {
+  items: ShoppingItemDTO[];
+  summary: ShoppingListSummaryDTO;
 }
 
 export const api = {
@@ -607,6 +638,129 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ canonicalName }),
     });
+  },
+
+  // Shopping List
+  listShoppingItems: async (): Promise<ShoppingListResponseDTO> => {
+    if (g.__hestiaDemoMode) {
+      const sorted = [...DEMO_SHOPPING_ITEMS].sort(
+        (a, b) => Number(a.checked) - Number(b.checked),
+      );
+      let estimatedTotal = 0;
+      let checkedTotal = 0;
+      let remainingTotal = 0;
+      let checkedCount = 0;
+      for (const it of sorted) {
+        const sub = it.estimatedSubtotal ?? 0;
+        estimatedTotal += sub;
+        if (it.checked) {
+          checkedCount += 1;
+          checkedTotal += sub;
+        } else {
+          remainingTotal += sub;
+        }
+      }
+      return {
+        items: sorted,
+        summary: {
+          totalItems: sorted.length,
+          checkedCount,
+          remainingCount: sorted.length - checkedCount,
+          estimatedTotal: Number(estimatedTotal.toFixed(2)),
+          checkedTotal: Number(checkedTotal.toFixed(2)),
+          remainingTotal: Number(remainingTotal.toFixed(2)),
+        },
+      };
+    }
+    return request<ShoppingListResponseDTO>('/shopping-list');
+  },
+  addShoppingItem: async (body: {
+    name: string;
+    quantity?: number;
+    unit?: string | null;
+    productId?: string | null;
+    estimatedUnitPrice?: number | null;
+  }): Promise<ShoppingItemDTO> => {
+    if (g.__hestiaDemoMode) {
+      const qty = body.quantity ?? 1;
+      const unitPrice = body.estimatedUnitPrice ?? null;
+      const created: ShoppingItemDTO = {
+        id: `shop-demo-${Date.now()}`,
+        name: body.name.trim(),
+        quantity: qty,
+        unit: body.unit ?? null,
+        productId: body.productId ?? null,
+        estimatedUnitPrice: unitPrice,
+        estimatedSubtotal: unitPrice !== null ? Number((unitPrice * qty).toFixed(2)) : null,
+        lastStoreName: null,
+        checked: false,
+        checkedAt: null,
+        createdAt: new Date().toISOString(),
+        addedByUser: { id: DEMO_ME.id, name: DEMO_ME.name },
+        checkedByUser: null,
+      };
+      DEMO_SHOPPING_ITEMS.unshift(created);
+      return created;
+    }
+    return request<ShoppingItemDTO>('/shopping-list', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+  updateShoppingItem: async (
+    id: string,
+    body: {
+      name?: string;
+      quantity?: number;
+      unit?: string | null;
+      estimatedUnitPrice?: number | null;
+      checked?: boolean;
+    },
+  ): Promise<ShoppingItemDTO> => {
+    if (g.__hestiaDemoMode) {
+      const found = DEMO_SHOPPING_ITEMS.find((i) => i.id === id);
+      if (found) {
+        if (body.name !== undefined) found.name = body.name;
+        if (body.quantity !== undefined) found.quantity = body.quantity;
+        if (body.estimatedUnitPrice !== undefined) found.estimatedUnitPrice = body.estimatedUnitPrice;
+        if (body.checked !== undefined) {
+          found.checked = body.checked;
+          found.checkedAt = body.checked ? new Date().toISOString() : null;
+          found.checkedByUser = body.checked ? { id: DEMO_ME.id, name: DEMO_ME.name } : null;
+        }
+        found.estimatedSubtotal =
+          found.estimatedUnitPrice !== null
+            ? Number((found.estimatedUnitPrice * found.quantity).toFixed(2))
+            : null;
+        return { ...found };
+      }
+      throw new ApiError('Item não encontrado', 404, 'SHOPPING_ITEM_NOT_FOUND');
+    }
+    return request<ShoppingItemDTO>(`/shopping-list/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    });
+  },
+  deleteShoppingItem: async (id: string): Promise<void> => {
+    if (g.__hestiaDemoMode) {
+      const idx = DEMO_SHOPPING_ITEMS.findIndex((i) => i.id === id);
+      if (idx >= 0) DEMO_SHOPPING_ITEMS.splice(idx, 1);
+      return;
+    }
+    return request<void>(`/shopping-list/${id}`, { method: 'DELETE' });
+  },
+  clearCheckedShoppingItems: async (): Promise<{ deletedCount: number }> => {
+    if (g.__hestiaDemoMode) {
+      let count = 0;
+      for (let i = DEMO_SHOPPING_ITEMS.length - 1; i >= 0; i -= 1) {
+        if (DEMO_SHOPPING_ITEMS[i]?.checked) {
+          DEMO_SHOPPING_ITEMS.splice(i, 1);
+          count += 1;
+        }
+      }
+      return { deletedCount: count };
+    }
+    return request<{ deletedCount: number }>('/shopping-list/checked', { method: 'DELETE' });
   },
 };
 

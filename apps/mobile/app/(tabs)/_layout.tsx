@@ -68,6 +68,19 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="shopping-list"
+        options={{
+          title: 'Lista',
+          tabBarIcon: ({ size, focused }) => (
+            <Ionicons
+              name={focused ? 'checkbox' : 'checkbox-outline'}
+              size={size}
+              color={focused ? colors.primary : colors.textSecondary}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="prices"
         options={{
           title: 'Preços',

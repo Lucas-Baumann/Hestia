@@ -7,6 +7,7 @@ import type {
   ReceiptDetailDTO,
   ReceiptListItemDTO,
   RecurringBillDTO,
+  ShoppingItemDTO,
 } from './api';
 
 export const DEMO_ME: MeResponseDTO = {
@@ -539,5 +540,53 @@ export const DEMO_PRODUCTS: ProductPriceDetailDTO[] = [
         totalPrice: 63.0,
       },
     ],
+  },
+];
+
+export const DEMO_SHOPPING_ITEMS: ShoppingItemDTO[] = [
+  {
+    id: 'shop-demo-1',
+    name: 'Café Pilão 500g',
+    quantity: 2,
+    unit: 'un',
+    productId: 'prod-cafe',
+    estimatedUnitPrice: 17.9,
+    estimatedSubtotal: 35.8,
+    lastStoreName: 'Assaí Atacadista',
+    checked: false,
+    checkedAt: null,
+    createdAt: '2026-12-02T09:10:00.000Z',
+    addedByUser: { id: 'demo-user', name: 'Lucas' },
+    checkedByUser: null,
+  },
+  {
+    id: 'shop-demo-2',
+    name: 'Leite Integral Itambé 1L',
+    quantity: 6,
+    unit: 'L',
+    productId: 'prod-leite',
+    estimatedUnitPrice: 5.49,
+    estimatedSubtotal: 32.94,
+    lastStoreName: 'Supermercados BH',
+    checked: false,
+    checkedAt: null,
+    createdAt: '2026-12-02T09:15:00.000Z',
+    addedByUser: { id: 'demo-partner', name: 'Ana' },
+    checkedByUser: null,
+  },
+  {
+    id: 'shop-demo-3',
+    name: 'Arroz Prato Fino 5kg',
+    quantity: 1,
+    unit: 'kg',
+    productId: 'prod-arroz',
+    estimatedUnitPrice: 31.5,
+    estimatedSubtotal: 31.5,
+    lastStoreName: 'Assaí Atacadista',
+    checked: true,
+    checkedAt: '2026-12-02T09:40:00.000Z',
+    createdAt: '2026-12-02T08:50:00.000Z',
+    addedByUser: { id: 'demo-user', name: 'Lucas' },
+    checkedByUser: { id: 'demo-partner', name: 'Ana' },
   },
 ];
