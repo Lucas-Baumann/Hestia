@@ -221,6 +221,30 @@ export default function DashboardScreen() {
           <Ionicons name="chevron-forward" size={20} color="#FFFFFF" />
         </Pressable>
 
+        {/* Secondary CTA: Boleto Barcode / Digitable Line */}
+        <Pressable
+          onPress={() => router.push('/boleto')}
+          style={({ pressed }) => [
+            styles.scanCta,
+            {
+              backgroundColor: pressed ? colors.background : colors.surface,
+              borderWidth: 1,
+              borderColor: colors.border,
+            },
+          ]}
+        >
+          <Ionicons name="barcode-outline" size={22} color={colors.primary} />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.scanCtaTitle, { color: colors.textPrimary }]}>
+              Ler Boleto (Código de Barras)
+            </Text>
+            <Text style={[styles.scanCtaSub, { color: colors.textSecondary }]}>
+              Escaneie ou cole a linha digitável de água, luz e bancos
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+        </Pressable>
+
         {/* Responsive 2-column grid on tablets / landscape */}
         <View style={isTablet ? styles.twoColGrid : styles.singleColGrid}>
           {/* Spending by category */}

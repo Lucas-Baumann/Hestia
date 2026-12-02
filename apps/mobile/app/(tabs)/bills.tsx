@@ -11,7 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -32,6 +32,7 @@ import { useResponsiveLayout } from '../../src/hooks/useResponsiveLayout';
 import { useTheme } from '../../src/theme/ThemeContext';
 
 export default function BillsScreen() {
+  const router = useRouter();
   const { colors } = useTheme();
   const { contentContainer, modalContainer } = useResponsiveLayout();
   const [month, setMonth] = useState(getCurrentMonth());
@@ -282,7 +283,28 @@ export default function BillsScreen() {
   return (
     <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: colors.background }]}>
       <View style={[styles.topSection, contentContainer]}>
-        <Text style={[styles.screenTitle, { color: colors.textPrimary }]}>Contas & Gastos</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <Text style={[styles.screenTitle, { color: colors.textPrimary }]}>Contas & Gastos</Text>
+          <Pressable
+            onPress={() => router.push('/boleto')}
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              paddingHorizontal: 12,
+              paddingVertical: 8,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: `${colors.primary}66`,
+              backgroundColor: pressed ? `${colors.primary}25` : `${colors.primary}15`,
+            })}
+          >
+            <Ionicons name="barcode-outline" size={16} color={colors.primary} />
+            <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }}>
+              Ler Boleto
+            </Text>
+          </Pressable>
+        </View>
 
         <View style={[styles.segment, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Pressable
