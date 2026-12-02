@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { AppError } from '../src/lib/errors.js';
-import { NfceParserService } from '../src/modules/receipts/nfce/nfce-parser.service.js';
+import {
+  assertAllowedNfceUrl,
+  NfceParserService,
+} from '../src/modules/receipts/nfce/nfce-parser.service.js';
 
 const SP_HTML_FIXTURE = `
 <!DOCTYPE html>
@@ -112,5 +115,16 @@ describe('NfceParserService', () => {
   it('throws 422 AppError when HTML contains no items', () => {
     const url = 'https://sat.sef.sc.gov.br/nfce/consulta?p=empty';
     expect(() => service.parseHtml('<html><body>Sem itens</body></html>', url)).toThrow(AppError);
+  });
+
+  it('blocks non-gov.br and private/internal URLs to prevent SSRF', () => {
+    expect(() => assertAllowedNfceUrl('http://127.0.0.1:3333/health')).toThrow(AppError);
+    expect(() => assertAllowedNfceUrl('http://169.254.169.254/latest/meta-data')).toThrow(AppError);
+    expect(() => assertAllowedNfceUrl('https://evil.example.com/nfce')).toThrow(AppError);
+    expect(() => assertAllowedNfceUrl('https://nfce.fazenda.mg.gov.br:8443/portal')).toThrow(AppError);
+    expect(
+      assertAllowedNfceUrl('https://portalsped.fazenda.mg.gov.br/portalnfce/sistema/qrcode.xhtml?p=123')
+        .hostname,
+    ).toBe('portalsped.fazenda.mg.gov.br');
   });
 });

@@ -1,6 +1,7 @@
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import jwt from '@fastify/jwt';
+import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import {
@@ -31,6 +32,11 @@ export function buildApp() {
 
   app.register(cors, {
     origin: env.CORS_ORIGIN === '*' ? true : env.CORS_ORIGIN.split(','),
+  });
+
+  app.register(rateLimit, {
+    max: env.NODE_ENV === 'test' ? 1000 : 120,
+    timeWindow: '1 minute',
   });
 
   app.register(jwt, {

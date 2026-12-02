@@ -5,6 +5,42 @@ import { MgNfceAdapter } from './mg.adapter.js';
 import { SpNfceAdapter } from './sp.adapter.js';
 import type { NfceStateAdapter, ParsedNfceReceipt } from './types.js';
 
+/**
+ * Prevents SSRF by ensuring server-side NFC-e fetches only target official
+ * Brazilian government SEFAZ portals (*.gov.br) over standard HTTP(S) ports.
+ */
+export function assertAllowedNfceUrl(rawUrl: string): URL {
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(rawUrl);
+  } catch {
+    throw new AppError('URL da NFC-e inválida', 400, 'INVALID_NFCE_URL');
+  }
+
+  if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+    throw new AppError('URL da NFC-e deve usar protocolo HTTP ou HTTPS', 400, 'INVALID_NFCE_URL');
+  }
+
+  if (parsedUrl.username || parsedUrl.password) {
+    throw new AppError('URL da NFC-e não pode conter credenciais embutidas', 400, 'INVALID_NFCE_URL');
+  }
+
+  if (parsedUrl.port && parsedUrl.port !== '80' && parsedUrl.port !== '443') {
+    throw new AppError('Porta não permitida na URL da NFC-e', 400, 'INVALID_NFCE_URL');
+  }
+
+  const hostname = parsedUrl.hostname.toLowerCase();
+  if (!hostname.endsWith('.gov.br') || hostname === 'gov.br') {
+    throw new AppError(
+      'A URL da NFC-e deve pertencer a um portal oficial da SEFAZ (*.gov.br).',
+      400,
+      'INVALID_NFCE_URL',
+    );
+  }
+
+  return parsedUrl;
+}
+
 async function decodeResponseHtml(response: Response): Promise<string> {
   const contentType = response.headers.get('content-type') ?? '';
   const buffer = await response.arrayBuffer();
@@ -113,16 +149,7 @@ export class NfceParserService {
   }
 
   async parseFromUrl(url: string): Promise<ParsedNfceReceipt> {
-    let parsedUrl: URL;
-    try {
-      parsedUrl = new URL(url);
-    } catch {
-      throw new AppError('URL da NFC-e inválida', 400, 'INVALID_NFCE_URL');
-    }
-
-    if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
-      throw new AppError('URL da NFC-e deve usar protocolo HTTP ou HTTPS', 400, 'INVALID_NFCE_URL');
-    }
+    const parsedUrl = assertAllowedNfceUrl(url);
 
     try {
       let { html, finalUrl } = await this.fetchHtml(parsedUrl.toString());
@@ -133,7 +160,8 @@ export class NfceParserService {
         // Check if SEFAZ returned an iframe or meta-refresh wrapper page
         const embeddedUrl = extractEmbeddedRedirectUrl(html, finalUrl);
         if (embeddedUrl && embeddedUrl !== finalUrl) {
-          const second = await this.fetchHtml(embeddedUrl);
+          const safeEmbeddedUrl = assertAllowedNfceUrl(embeddedUrl);
+          const second = await this.fetchHtml(safeEmbeddedUrl.toString());
           html = second.html;
           finalUrl = second.finalUrl;
           return this.parseHtml(html, finalUrl);

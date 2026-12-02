@@ -220,6 +220,16 @@ export async function expenseRoutes(app: FastifyInstance) {
       throw new AppError('Despesa não encontrada', 404, 'EXPENSE_NOT_FOUND');
     }
 
+    if (request.body.categoryId !== undefined) {
+      const category = await prisma.category.findFirst({
+        where: { id: request.body.categoryId, householdId: request.householdId! },
+        select: { id: true },
+      });
+      if (!category) {
+        throw new AppError('Categoria não encontrada nesta casa', 404, 'CATEGORY_NOT_FOUND');
+      }
+    }
+
     const nextAmount = request.body.amount !== undefined ? request.body.amount : existing.amount;
     let nextStatus = request.body.status ?? existing.status;
 

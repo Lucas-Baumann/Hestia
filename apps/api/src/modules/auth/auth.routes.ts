@@ -25,7 +25,15 @@ import {
 export async function authRoutes(app: FastifyInstance) {
   const typedApp = app.withTypeProvider<ZodTypeProvider>();
 
+  const authRateLimit = {
+    rateLimit: {
+      max: 15,
+      timeWindow: '1 minute',
+    },
+  };
+
   typedApp.get('/auth/check-email', {
+    config: authRateLimit,
     schema: {
       tags: ['Auth'],
       summary: 'Verifica se um e-mail está disponível para cadastro',
@@ -42,6 +50,7 @@ export async function authRoutes(app: FastifyInstance) {
   });
 
   typedApp.post('/auth/register', {
+    config: authRateLimit,
     schema: {
       tags: ['Auth'],
       summary: 'Cria uma nova conta e envia código de 6 dígitos para verificação de e-mail',
@@ -98,6 +107,7 @@ export async function authRoutes(app: FastifyInstance) {
   });
 
   typedApp.post('/auth/verify-email', {
+    config: authRateLimit,
     schema: {
       tags: ['Auth'],
       summary: 'Valida o código de 6 dígitos enviado por e-mail e autentica o usuário',
@@ -165,6 +175,7 @@ export async function authRoutes(app: FastifyInstance) {
   });
 
   typedApp.post('/auth/resend-verification', {
+    config: authRateLimit,
     schema: {
       tags: ['Auth'],
       summary: 'Reenvia o código de verificação de 6 dígitos por e-mail',
@@ -216,6 +227,7 @@ export async function authRoutes(app: FastifyInstance) {
   });
 
   typedApp.post('/auth/login', {
+    config: authRateLimit,
     schema: {
       tags: ['Auth'],
       summary: 'Autentica um usuário e retorna o JWT',
