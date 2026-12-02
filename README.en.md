@@ -71,17 +71,21 @@
 
 <table>
   <tr>
-    <td align="center" width="33%">
-      <img src="./docs/screenshots/mobile-dashboard.png" alt="Hestia Mobile — Home" width="240" /><br/>
-      <sub><strong>Home</strong> — Monthly summary, NFC-e Scanner, and Boleto Scanner</sub>
+    <td align="center" width="25%">
+      <img src="./docs/screenshots/mobile-dashboard.png" alt="Hestia Mobile — Home" width="210" /><br/>
+      <sub><strong>Home</strong> — Summary, NFC-e & Boleto</sub>
     </td>
-    <td align="center" width="33%">
-      <img src="./docs/screenshots/mobile-bills.png" alt="Hestia Mobile — Bills & Expenses" width="240" /><br/>
-      <sub><strong>Bills</strong> — Fixed/variable bills, due-date alerts, and payer attribution</sub>
+    <td align="center" width="25%">
+      <img src="./docs/screenshots/mobile-bills.png" alt="Hestia Mobile — Bills & Expenses" width="210" /><br/>
+      <sub><strong>Bills</strong> — Fixed/variable & alerts</sub>
     </td>
-    <td align="center" width="33%">
-      <img src="./docs/screenshots/mobile-prices.png" alt="Hestia Mobile — Prices & Markets" width="240" /><br/>
-      <sub><strong>Prices</strong> — Household Inflation, historical low, and cheapest store</sub>
+    <td align="center" width="25%">
+      <img src="./docs/screenshots/mobile-shopping.png" alt="Hestia Mobile — Shopping List" width="210" /><br/>
+      <sub><strong>Offline List</strong> — Shared cart estimate</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="./docs/screenshots/mobile-prices.png" alt="Hestia Mobile — Prices & Markets" width="210" /><br/>
+      <sub><strong>Prices</strong> — Household Inflation & stores</sub>
     </td>
   </tr>
 </table>

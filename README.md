@@ -71,17 +71,21 @@ O **Hestia** (*inspirado em Héstia, deusa grega do lar e da chama da lareira*) 
 
 <table>
   <tr>
-    <td align="center" width="33%">
-      <img src="./docs/screenshots/mobile-dashboard.png" alt="Hestia Mobile — Início" width="240" /><br/>
-      <sub><strong>Início</strong> — Resumo do mês, Scanner NFC-e e Leitor de Boletos</sub>
+    <td align="center" width="25%">
+      <img src="./docs/screenshots/mobile-dashboard.png" alt="Hestia Mobile — Início" width="210" /><br/>
+      <sub><strong>Início</strong> — Resumo, NFC-e e Leitor de Boletos</sub>
     </td>
-    <td align="center" width="33%">
-      <img src="./docs/screenshots/mobile-bills.png" alt="Hestia Mobile — Contas & Gastos" width="240" /><br/>
-      <sub><strong>Contas</strong> — Fixas/variáveis, alertas de vencimento e quem pagou</sub>
+    <td align="center" width="25%">
+      <img src="./docs/screenshots/mobile-bills.png" alt="Hestia Mobile — Contas & Gastos" width="210" /><br/>
+      <sub><strong>Contas</strong> — Fixas/variáveis e alertas</sub>
     </td>
-    <td align="center" width="33%">
-      <img src="./docs/screenshots/mobile-prices.png" alt="Hestia Mobile — Preços & Mercados" width="240" /><br/>
-      <sub><strong>Preços</strong> — Inflação da Casa, menor preço e mercado mais barato</sub>
+    <td align="center" width="25%">
+      <img src="./docs/screenshots/mobile-shopping.png" alt="Hestia Mobile — Lista de Compras" width="210" /><br/>
+      <sub><strong>Lista Offline</strong> — Carrinho compartilhado</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="./docs/screenshots/mobile-prices.png" alt="Hestia Mobile — Preços & Mercados" width="210" /><br/>
+      <sub><strong>Preços</strong> — Inflação da Casa e mercados</sub>
     </td>
   </tr>
 </table>
