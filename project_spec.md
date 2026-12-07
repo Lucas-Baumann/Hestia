@@ -35,14 +35,17 @@ hestia/
 └── package.json        # Workspaces (npm/pnpm)
 ```
 
-### Identidade Visual (Design Tokens iniciais)
+### Identidade Visual & Iconografia (Aprovada)
+- **Guia completo:** [`docs/brand-guidelines.md`](./docs/brand-guidelines.md) · **Tokens em código:** [`packages/shared/src/constants/theme.ts`](./packages/shared/src/constants/theme.ts)
 - **Conceito:** *Chama do Lar* — interface moderna, limpa e de alto contraste, com suporte a **Dark Mode** (principal) e **Light Mode**.
-- **Paleta sugerida:**
+- **Paleta oficial:**
   - **Primária (Carmim / Chama):** `#DC2626` (hover/destaque `#EF4444`, tom profundo `#991B1B`)
-  - **Fundo Dark:** `#0B0D12` · **Superfície / Cards Dark:** `#141821` · **Borda:** `#232938`
-  - **Fundo Light:** `#F8FAFC` · **Superfície Light:** `#FFFFFF`
-  - **Semântica financeira:** queda de preço / economia `#10B981` (verde) · alta de preço / alerta `#F59E0B` (âmbar) ou `#EF4444` (vermelho)
-- **Ícone / Símbolo:** chama minimalista ou casa com chama sutil em vermelho carmim.
+  - **Fundo Dark:** `#0B0D12` · **Superfície / Cards Dark:** `#141821` · **Elevado:** `#1B2130` · **Borda:** `#232938`
+  - **Fundo Light:** `#F8FAFC` · **Superfície Light:** `#FFFFFF` · **Elevado:** `#F1F5F9` · **Borda:** `#E2E8F0`
+  - **Semântica financeira:** queda de preço / pago `#10B981` (verde) · atenção / pendente / variável `#F59E0B` (âmbar) · alta de preço / vencido `#EF4444` (vermelho)
+- **Símbolo oficial:** **Casa + Chama Integrada** — silhueta arquitetônica minimalista acolhendo a chama carmim no centro (SVGs em [`assets/brand/`](./assets/brand/)).
+- **Norte de Iconografia (Mobile + Web):** **Lucide** (`lucide-react` / `lucide-react-native`), estilo **Outline + Badge Translúcido** (`strokeWidth` `1.75` na Web / `2` no Mobile, pontas arredondadas, escala `16px / 20px / 24px`, container *squircle* `12px` com `15%` fundo / `25%` borda no Dark e `10%` / `18%` no Light).
+- **Tipografia:** `Inter` (UI) + `JetBrains Mono` (códigos/CNPJs), com `tabular-nums` obrigatório em todos os valores `R$` e percentuais.
 
 ### Stack Técnica
 | Camada | Tecnologias |
