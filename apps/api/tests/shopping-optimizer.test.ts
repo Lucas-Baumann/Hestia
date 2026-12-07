@@ -64,4 +64,63 @@ describe('computeBestStoreForShoppingList', () => {
     );
     expect(rec).toBeNull();
   });
+
+  it('converts g to kg when comparing weighted shopping list items against per-kg store prices', () => {
+    const rec = computeBestStoreForShoppingList(
+      [
+        {
+          productId: 'p-presunto',
+          quantity: 300,
+          unit: 'g',
+          priceUnit: 'KG',
+          fallbackUnitPrice: 45,
+          checked: false,
+        },
+        {
+          productId: 'p-linguica',
+          quantity: 2.4,
+          unit: 'kg',
+          priceUnit: 'KG',
+          fallbackUnitPrice: 28,
+          checked: false,
+        },
+      ],
+      [
+        {
+          productId: 'p-presunto',
+          storeId: 's-a',
+          storeName: 'Mercado A',
+          unitPrice: 40,
+          purchasedAt: new Date('2026-12-01Z'),
+        },
+        {
+          productId: 'p-linguica',
+          storeId: 's-a',
+          storeName: 'Mercado A',
+          unitPrice: 25,
+          purchasedAt: new Date('2026-12-01Z'),
+        },
+        {
+          productId: 'p-presunto',
+          storeId: 's-b',
+          storeName: 'Mercado B',
+          unitPrice: 50,
+          purchasedAt: new Date('2026-12-01Z'),
+        },
+        {
+          productId: 'p-linguica',
+          storeId: 's-b',
+          storeName: 'Mercado B',
+          unitPrice: 30,
+          purchasedAt: new Date('2026-12-01Z'),
+        },
+      ],
+    );
+
+    // Mercado A: 0.3 * 40 + 2.4 * 25 = 12 + 60 = 72
+    // Mercado B: 0.3 * 50 + 2.4 * 30 = 15 + 72 = 87 -> savings = 15
+    expect(rec?.bestStore.storeId).toBe('s-a');
+    expect(rec?.bestStore.projectedTotal).toBe(72);
+    expect(rec?.savingsVsWorst).toBe(15);
+  });
 });

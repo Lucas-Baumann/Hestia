@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import {
+  computeShoppingItemSubtotal,
   CreateShoppingItemInputSchema,
   formatShortStoreName,
   normalizeProductName,
@@ -89,8 +90,14 @@ export async function shoppingListRoutes(app: FastifyInstance) {
           : latestReceiptItem
             ? Number(latestReceiptItem.unitPrice)
             : null;
-      const estimatedSubtotal =
-        estimatedUnitPrice !== null ? Number((estimatedUnitPrice * quantity).toFixed(2)) : null;
+      const itemUnit = item.unit ?? item.product?.unit ?? null;
+      const priceUnit = item.product?.unit ?? null;
+      const estimatedSubtotal = computeShoppingItemSubtotal(
+        quantity,
+        itemUnit,
+        estimatedUnitPrice,
+        priceUnit,
+      );
 
       if (item.checked) {
         checkedCount += 1;
@@ -106,7 +113,8 @@ export async function shoppingListRoutes(app: FastifyInstance) {
         id: item.id,
         name: item.name,
         quantity,
-        unit: item.unit ?? item.product?.unit ?? null,
+        unit: itemUnit,
+        priceUnit,
         productId: item.productId,
         estimatedUnitPrice,
         estimatedSubtotal,
@@ -149,6 +157,8 @@ export async function shoppingListRoutes(app: FastifyInstance) {
       items.map((i) => ({
         productId: i.productId,
         quantity: i.quantity,
+        unit: i.unit,
+        priceUnit: i.priceUnit,
         fallbackUnitPrice: i.estimatedUnitPrice,
         checked: i.checked,
       })),
@@ -189,6 +199,7 @@ export async function shoppingListRoutes(app: FastifyInstance) {
 
     let resolvedProductId = productId ?? null;
     let resolvedUnit = unit ?? null;
+    let resolvedPriceUnit: string | null = null;
     let resolvedEstimatedPrice = estimatedUnitPrice ?? null;
 
     if (!resolvedProductId) {
@@ -205,10 +216,17 @@ export async function shoppingListRoutes(app: FastifyInstance) {
       });
       if (matched) {
         resolvedProductId = matched.id;
+        resolvedPriceUnit = matched.unit;
         if (!resolvedUnit && matched.unit) {
           resolvedUnit = matched.unit;
         }
       }
+    } else {
+      const matched = await prisma.product.findFirst({
+        where: { id: resolvedProductId, householdId },
+        select: { unit: true },
+      });
+      resolvedPriceUnit = matched?.unit ?? null;
     }
 
     let lastStoreName: string | null = null;
@@ -246,9 +264,10 @@ export async function shoppingListRoutes(app: FastifyInstance) {
       name: created.name,
       quantity: qty,
       unit: created.unit,
+      priceUnit: resolvedPriceUnit,
       productId: created.productId,
       estimatedUnitPrice: unitPrice,
-      estimatedSubtotal: unitPrice !== null ? Number((unitPrice * qty).toFixed(2)) : null,
+      estimatedSubtotal: computeShoppingItemSubtotal(qty, created.unit, unitPrice, resolvedPriceUnit),
       lastStoreName,
       checked: created.checked,
       checkedAt: null,
@@ -297,20 +316,23 @@ export async function shoppingListRoutes(app: FastifyInstance) {
       include: {
         addedByUser: { select: { id: true, name: true } },
         checkedByUser: { select: { id: true, name: true } },
+        product: { select: { unit: true } },
       },
     });
 
     const qty = Number(updated.quantity);
     const unitPrice = updated.estimatedUnitPrice !== null ? Number(updated.estimatedUnitPrice) : null;
+    const priceUnit = updated.product?.unit ?? null;
 
     return {
       id: updated.id,
       name: updated.name,
       quantity: qty,
       unit: updated.unit,
+      priceUnit,
       productId: updated.productId,
       estimatedUnitPrice: unitPrice,
-      estimatedSubtotal: unitPrice !== null ? Number((unitPrice * qty).toFixed(2)) : null,
+      estimatedSubtotal: computeShoppingItemSubtotal(qty, updated.unit, unitPrice, priceUnit),
       lastStoreName: null,
       checked: updated.checked,
       checkedAt: updated.checkedAt ? updated.checkedAt.toISOString() : null,

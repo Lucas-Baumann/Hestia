@@ -1,8 +1,10 @@
-import { formatShortStoreName } from '@hestia/shared';
+import { convertQuantityBetweenUnits, formatShortStoreName } from '@hestia/shared';
 
 export interface OptimizerShoppingItem {
   productId: string | null;
   quantity: number;
+  unit?: string | null;
+  priceUnit?: string | null;
   fallbackUnitPrice: number | null;
   checked: boolean;
 }
@@ -72,13 +74,18 @@ export function computeBestStoreForShoppingList(
     let projectedTotal = 0;
 
     for (const item of comparableItems) {
+      const effectiveQty = convertQuantityBetweenUnits(
+        item.quantity,
+        item.unit,
+        item.priceUnit ?? item.unit,
+      );
       const key = `${storeId}::${item.productId}`;
       const storePrice = latestByStoreProduct.get(key);
       if (storePrice) {
         matchedItemsCount += 1;
-        projectedTotal += storePrice.unitPrice * item.quantity;
+        projectedTotal += storePrice.unitPrice * effectiveQty;
       } else if (item.fallbackUnitPrice !== null) {
-        projectedTotal += item.fallbackUnitPrice * item.quantity;
+        projectedTotal += item.fallbackUnitPrice * effectiveQty;
       }
     }
 
