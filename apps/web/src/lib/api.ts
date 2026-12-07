@@ -1,4 +1,8 @@
-import type { ExpenseStatus } from '@hestia/shared';
+import {
+  computeShoppingItemSubtotal,
+  convertQuantityBetweenUnits,
+  type ExpenseStatus,
+} from '@hestia/shared';
 import {
   DEMO_CATEGORIES,
   DEMO_PRODUCTS,
@@ -171,6 +175,7 @@ export interface ShoppingItemDTO {
   name: string;
   quantity: number;
   unit: string | null;
+  priceUnit?: string | null;
   productId: string | null;
   estimatedUnitPrice: number | null;
   estimatedSubtotal: number | null;
@@ -567,12 +572,17 @@ export const api = {
         let matchedItemsCount = 0;
         let projectedTotal = 0;
         for (const item of comparable) {
+          const effectiveQty = convertQuantityBetweenUnits(
+            item.quantity,
+            item.unit,
+            item.priceUnit ?? item.unit,
+          );
           const sp = storePrices.get(`${storeId}::${item.productId}`);
           if (sp !== undefined) {
             matchedItemsCount += 1;
-            projectedTotal += sp * item.quantity;
+            projectedTotal += sp * effectiveQty;
           } else if (item.estimatedUnitPrice !== null) {
-            projectedTotal += item.estimatedUnitPrice * item.quantity;
+            projectedTotal += item.estimatedUnitPrice * effectiveQty;
           }
         }
         if (matchedItemsCount > 0) {
@@ -625,15 +635,21 @@ export const api = {
     if (demoMode) {
       const qty = body.quantity ?? 1;
       const unitPrice = body.estimatedUnitPrice ?? null;
+      const matchedProd = body.productId
+        ? DEMO_PRODUCTS.find((p) => p.id === body.productId)
+        : undefined;
+      const priceUnit = matchedProd?.unit ?? null;
+      const itemUnit = body.unit ?? priceUnit;
       const created: ShoppingItemDTO = {
         id: `shop-demo-${Date.now()}`,
         name: body.name.trim(),
         quantity: qty,
-        unit: body.unit ?? null,
+        unit: itemUnit,
+        priceUnit,
         productId: body.productId ?? null,
         estimatedUnitPrice: unitPrice,
-        estimatedSubtotal: unitPrice !== null ? Number((unitPrice * qty).toFixed(2)) : null,
-        lastStoreName: null,
+        estimatedSubtotal: computeShoppingItemSubtotal(qty, itemUnit, unitPrice, priceUnit),
+        lastStoreName: matchedProd?.analytics.lastStoreName ?? null,
         checked: false,
         checkedAt: null,
         createdAt: new Date().toISOString(),
@@ -670,10 +686,12 @@ export const api = {
             ? { id: DEMO_USER.id, name: DEMO_USER.name }
             : null;
         }
-        found.estimatedSubtotal =
-          found.estimatedUnitPrice !== null
-            ? Number((found.estimatedUnitPrice * found.quantity).toFixed(2))
-            : null;
+        found.estimatedSubtotal = computeShoppingItemSubtotal(
+          found.quantity,
+          found.unit,
+          found.estimatedUnitPrice,
+          found.priceUnit,
+        );
         return { ...found };
       }
       throw new ApiError('Item não encontrado', 404, 'SHOPPING_ITEM_NOT_FOUND');

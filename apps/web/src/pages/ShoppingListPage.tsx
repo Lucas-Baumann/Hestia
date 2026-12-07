@@ -1,18 +1,27 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { CheckSquare, Plus, ShoppingCart, Square, Store, Trash2 } from 'lucide-react';
+import { CheckSquare, Plus, Scale, ShoppingCart, Square, Store, Trash2 } from 'lucide-react';
+import {
+  getMeasureDimension,
+  normalizeMeasureUnit,
+  SHOPPING_UNITS,
+  type ShoppingUnit,
+} from '@hestia/shared';
 import {
   api,
   type ProductPriceItemDTO,
   type ShoppingItemDTO,
   type ShoppingListResponseDTO,
 } from '../lib/api';
+import { ValueComparatorPanel } from '../components/ValueComparatorPanel';
 import { formatCurrency } from '../lib/format';
 
 export function ShoppingListPage() {
   const [data, setData] = useState<ShoppingListResponseDTO | null>(null);
   const [products, setProducts] = useState<ProductPriceItemDTO[]>([]);
   const [name, setName] = useState('');
-  const [quantity, setQuantity] = useState(1);
+  const [quantityText, setQuantityText] = useState('1');
+  const [unit, setUnit] = useState<ShoppingUnit>('un');
+  const [showComparator, setShowComparator] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
@@ -56,17 +65,31 @@ export function ShoppingListPage() {
     e?.preventDefault();
     const clean = (override?.name ?? name).trim();
     if (!clean || submitting) return;
+
+    const parsedQty = Number(quantityText.replace(',', '.').trim());
+    const qty = Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 1;
+    const suggestedUnit = override ? normalizeMeasureUnit(override.unit) : null;
+    const compatibleWithChoice =
+      suggestedUnit !== null &&
+      getMeasureDimension(unit) === getMeasureDimension(suggestedUnit);
+    const chosenUnit = override
+      ? compatibleWithChoice
+        ? unit
+        : suggestedUnit ?? unit
+      : unit;
+
     setSubmitting(true);
     try {
       await api.addShoppingItem({
         name: clean,
-        quantity,
-        unit: override?.unit ?? null,
+        quantity: qty,
+        unit: chosenUnit,
         productId: override?.productId ?? null,
         estimatedUnitPrice: override?.estimatedUnitPrice ?? null,
       });
       setName('');
-      setQuantity(1);
+      setQuantityText('1');
+      setUnit('un');
       await loadData(true);
     } finally {
       setSubmitting(false);
@@ -197,18 +220,30 @@ export function ShoppingListPage() {
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Adicionar item à lista da casa (ex.: Café Pilão 500g)..."
+            placeholder="Adicionar item (ex.: Presunto, Linguiça, Café)..."
             className="flex-1 min-w-56 px-3.5 py-2.5 rounded-xl text-sm bg-[var(--h-elevated)] border border-[var(--h-border)] focus:outline-none focus:border-[#DC2626]"
           />
           <input
-            type="number"
-            min={1}
-            step={1}
-            value={quantity}
-            onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
-            className="w-20 px-3 py-2.5 rounded-xl text-sm text-center bg-[var(--h-elevated)] border border-[var(--h-border)] focus:outline-none focus:border-[#DC2626]"
-            title="Quantidade"
+            type="text"
+            inputMode="decimal"
+            value={quantityText}
+            onChange={(e) => setQuantityText(e.target.value)}
+            placeholder="Qtd"
+            className="w-24 px-3 py-2.5 rounded-xl text-sm text-center bg-[var(--h-elevated)] border border-[var(--h-border)] focus:outline-none focus:border-[#DC2626]"
+            title="Quantidade ou peso (ex.: 2,4 ou 300)"
           />
+          <select
+            value={unit}
+            onChange={(e) => setUnit(e.target.value as ShoppingUnit)}
+            className="px-3 py-2.5 rounded-xl text-sm font-semibold bg-[var(--h-elevated)] border border-[var(--h-border)] focus:outline-none focus:border-[#DC2626] cursor-pointer"
+            title="Unidade de medida"
+          >
+            {SHOPPING_UNITS.map((u) => (
+              <option key={u} value={u}>
+                {u}
+              </option>
+            ))}
+          </select>
           <button
             type="submit"
             disabled={!name.trim() || submitting}
@@ -216,6 +251,18 @@ export function ShoppingListPage() {
           >
             <Plus size={15} />
             Adicionar
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowComparator((v) => !v)}
+            className={`px-3.5 py-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition ${
+              showComparator
+                ? 'border-[#DC2626] bg-[#DC2626]/12 text-[#EF4444]'
+                : 'border-[var(--h-border)] bg-[var(--h-elevated)] text-[var(--h-text-secondary)] hover:text-[var(--h-text-primary)]'
+            }`}
+          >
+            <Scale size={14} />
+            Comparar kg / L
           </button>
         </form>
 
@@ -251,6 +298,10 @@ export function ShoppingListPage() {
           </div>
         )}
       </div>
+
+      {showComparator && (
+        <ValueComparatorPanel onClose={() => setShowComparator(false)} />
+      )}
 
       {/* Unchecked Items */}
       <div className="space-y-3">

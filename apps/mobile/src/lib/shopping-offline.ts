@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { computeShoppingItemSubtotal } from '@hestia/shared';
 import { api, type ShoppingItemDTO, type ShoppingListSummaryDTO } from './api';
 
 export type OfflineShoppingOp =
@@ -40,9 +41,14 @@ export function computeShoppingSummary(items: ShoppingItemDTO[]): ShoppingListSu
 
   for (const item of items) {
     const sub =
-      item.estimatedUnitPrice !== null
-        ? Number((item.estimatedUnitPrice * item.quantity).toFixed(2))
-        : 0;
+      item.estimatedSubtotal ??
+      computeShoppingItemSubtotal(
+        item.quantity,
+        item.unit,
+        item.estimatedUnitPrice,
+        item.priceUnit,
+      ) ??
+      0;
     estimatedTotal += sub;
     if (item.checked) {
       checkedCount += 1;

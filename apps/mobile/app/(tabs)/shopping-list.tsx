@@ -12,7 +12,15 @@ import {
 import { useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import {
+  computeShoppingItemSubtotal,
+  getMeasureDimension,
+  normalizeMeasureUnit,
+  SHOPPING_UNITS,
+  type ShoppingUnit,
+} from '@hestia/shared';
 import { useAuth } from '../../src/contexts/AuthContext';
+import { ValueComparatorModal } from '../../src/components/ValueComparatorModal';
 import {
   api,
   ApiError,
@@ -43,7 +51,9 @@ export default function ShoppingListScreen() {
   const [storeRec, setStoreRec] = useState<ShoppingStoreRecommendationDTO | null>(null);
   const [products, setProducts] = useState<ProductPriceItemDTO[]>([]);
   const [newName, setNewName] = useState('');
-  const [newQty, setNewQty] = useState(1);
+  const [newQtyText, setNewQtyText] = useState('1');
+  const [newUnit, setNewUnit] = useState<ShoppingUnit>('un');
+  const [showComparator, setShowComparator] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [offline, setOffline] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
@@ -148,7 +158,18 @@ export default function ShoppingListScreen() {
     const cleanName = (override?.name ?? newName).trim();
     if (!cleanName) return;
 
-    const qty = newQty;
+    const parsedQty = Number(newQtyText.replace(',', '.').trim());
+    const qty = Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 1;
+    const suggestedUnit = override ? normalizeMeasureUnit(override.unit) : null;
+    const compatibleWithChoice =
+      suggestedUnit !== null &&
+      getMeasureDimension(newUnit) === getMeasureDimension(suggestedUnit);
+    const chosenUnit = override
+      ? compatibleWithChoice
+        ? newUnit
+        : suggestedUnit ?? newUnit
+      : newUnit;
+    const priceUnit = override?.unit ?? null;
     const tempId = `offline-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const unitPrice = override?.estimatedUnitPrice ?? null;
 
@@ -156,10 +177,11 @@ export default function ShoppingListScreen() {
       id: tempId,
       name: cleanName,
       quantity: qty,
-      unit: override?.unit ?? null,
+      unit: chosenUnit,
+      priceUnit,
       productId: override?.productId ?? null,
       estimatedUnitPrice: unitPrice,
-      estimatedSubtotal: unitPrice !== null ? Number((unitPrice * qty).toFixed(2)) : null,
+      estimatedSubtotal: computeShoppingItemSubtotal(qty, chosenUnit, unitPrice, priceUnit),
       lastStoreName: override?.lastStoreName ?? null,
       checked: false,
       checkedAt: null,
@@ -171,7 +193,8 @@ export default function ShoppingListScreen() {
     const nextItems = [optimistic, ...items];
     setItems(nextItems);
     setNewName('');
-    setNewQty(1);
+    setNewQtyText('1');
+    setNewUnit('un');
 
     if (!isDemo) {
       await saveCachedShoppingList(householdId, nextItems);
@@ -181,7 +204,7 @@ export default function ShoppingListScreen() {
       const created = await api.addShoppingItem({
         name: cleanName,
         quantity: qty,
-        unit: override?.unit ?? null,
+        unit: chosenUnit,
         productId: override?.productId ?? null,
         estimatedUnitPrice: unitPrice,
       });
@@ -199,7 +222,7 @@ export default function ShoppingListScreen() {
           tempId,
           name: cleanName,
           quantity: qty,
-          unit: override?.unit ?? null,
+          unit: chosenUnit,
           productId: override?.productId ?? null,
           estimatedUnitPrice: unitPrice,
         });
@@ -553,7 +576,7 @@ export default function ShoppingListScreen() {
             <TextInput
               value={newName}
               onChangeText={setNewName}
-              placeholder="Adicionar item (ex.: Leite Integral 1L)"
+              placeholder="Adicionar (ex.: Presunto, Linguiça)"
               placeholderTextColor={colors.textSecondary}
               returnKeyType="done"
               onSubmitEditing={() => void handleAddItem()}
@@ -566,25 +589,21 @@ export default function ShoppingListScreen() {
                 },
               ]}
             />
-            <View
+            <TextInput
+              value={newQtyText}
+              onChangeText={setNewQtyText}
+              keyboardType="decimal-pad"
+              placeholder="1"
+              placeholderTextColor={colors.textSecondary}
               style={[
-                styles.qtyBox,
-                { backgroundColor: colors.background, borderColor: colors.border },
+                styles.qtyInput,
+                {
+                  backgroundColor: colors.background,
+                  borderColor: colors.border,
+                  color: colors.textPrimary,
+                },
               ]}
-            >
-              <Pressable
-                onPress={() => setNewQty((q) => Math.max(1, q - 1))}
-                style={styles.qtyBtn}
-              >
-                <Ionicons name="remove" size={16} color={colors.textPrimary} />
-              </Pressable>
-              <Text style={{ color: colors.textPrimary, fontWeight: '700', minWidth: 18, textAlign: 'center' }}>
-                {newQty}
-              </Text>
-              <Pressable onPress={() => setNewQty((q) => q + 1)} style={styles.qtyBtn}>
-                <Ionicons name="add" size={16} color={colors.textPrimary} />
-              </Pressable>
-            </View>
+            />
             <Pressable
               onPress={() => void handleAddItem()}
               disabled={!newName.trim()}
@@ -597,6 +616,50 @@ export default function ShoppingListScreen() {
               ]}
             >
               <Ionicons name="add" size={22} color="#FFFFFF" />
+            </Pressable>
+          </View>
+
+          <View style={styles.unitBar}>
+            <View style={styles.unitChipsRow}>
+              {SHOPPING_UNITS.map((u) => {
+                const active = newUnit === u;
+                return (
+                  <Pressable
+                    key={u}
+                    onPress={() => setNewUnit(u)}
+                    style={[
+                      styles.unitChip,
+                      {
+                        borderColor: active ? colors.primary : colors.border,
+                        backgroundColor: active ? `${colors.primary}20` : colors.background,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        color: active ? colors.primary : colors.textSecondary,
+                        fontSize: 12,
+                        fontWeight: '700',
+                      }}
+                    >
+                      {u}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Pressable
+              onPress={() => setShowComparator(true)}
+              style={[
+                styles.compareBtn,
+                { borderColor: `${colors.primary}66`, backgroundColor: `${colors.primary}12` },
+              ]}
+            >
+              <Ionicons name="scale-outline" size={14} color={colors.primary} />
+              <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '700' }}>
+                Comparar kg/L
+              </Text>
             </Pressable>
           </View>
 
@@ -682,6 +745,11 @@ export default function ShoppingListScreen() {
           </View>
         ) : null}
       </ScrollView>
+
+      <ValueComparatorModal
+        visible={showComparator}
+        onClose={() => setShowComparator(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -749,15 +817,43 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontSize: 14,
   },
-  qtyBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  qtyInput: {
+    width: 66,
     borderWidth: 1,
     borderRadius: 12,
-    paddingHorizontal: 4,
-    paddingVertical: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 10,
+    fontSize: 14,
+    fontWeight: '700',
+    textAlign: 'center',
   },
-  qtyBtn: { padding: 4 },
+  unitBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  unitChipsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  unitChip: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  compareBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
   addBtn: {
     width: 42,
     height: 42,
