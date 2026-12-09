@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AppError } from '../src/lib/errors.js';
 import {
   assertAllowedNfceUrl,
+  isSefazChallengeResponse,
   NfceParserService,
 } from '../src/modules/receipts/nfce/nfce-parser.service.js';
 
@@ -126,5 +127,16 @@ describe('NfceParserService', () => {
       assertAllowedNfceUrl('https://portalsped.fazenda.mg.gov.br/portalnfce/sistema/qrcode.xhtml?p=123')
         .hostname,
     ).toBe('portalsped.fazenda.mg.gov.br');
+  });
+
+  it('detects Cloudflare 403 and challenge pages as NFCE_CAPTCHA_REQUIRED', () => {
+    expect(isSefazChallengeResponse(403, '<html>Access denied</html>')).toBe(true);
+    expect(isSefazChallengeResponse(429, '')).toBe(true);
+    expect(isSefazChallengeResponse(200, '<html><body>Just a moment... cf_chl_opt</body></html>')).toBe(true);
+
+    const url = 'https://portalsped.fazenda.mg.gov.br/portalnfce/sistema/qrcode.xhtml?p=123';
+    expect(() =>
+      service.parseHtml('<html><title>Just a moment...</title><script>window._cf_chl_opt={}</script></html>', url),
+    ).toThrow(/verificação humana/i);
   });
 });

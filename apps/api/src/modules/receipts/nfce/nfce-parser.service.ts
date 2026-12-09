@@ -76,6 +76,13 @@ function extractEmbeddedRedirectUrl(html: string, baseUrl: string): string | nul
   return null;
 }
 
+const SEFAZ_CHALLENGE_REGEX =
+  /g-recaptcha|cf-turnstile|componenteCloudflare|h-captcha|reCAPTCHA|cf_chl_opt|challenge-platform|Just a moment|Attention Required/i;
+
+export function isSefazChallengeResponse(status: number, html: string): boolean {
+  return status === 403 || status === 429 || SEFAZ_CHALLENGE_REGEX.test(html);
+}
+
 export class NfceParserService {
   private readonly adapters: NfceStateAdapter[];
 
@@ -97,8 +104,7 @@ export class NfceParserService {
     const parsed = adapter.parse(html, url);
 
     if (parsed.items.length === 0) {
-      const hasCaptcha = /g-recaptcha|cf-turnstile|componenteCloudflare|h-captcha|reCAPTCHA/i.test(html);
-      if (hasCaptcha) {
+      if (SEFAZ_CHALLENGE_REGEX.test(html)) {
         throw new AppError(
           'O portal da SEFAZ deste estado exige verificação humana (CAPTCHA) para exibir os itens da nota. Use o cadastro manual ou a leitura assistida.',
           422,
@@ -133,7 +139,17 @@ export class NfceParserService {
         },
       });
 
+      const html = await decodeResponseHtml(response);
+
       if (!response.ok) {
+        if (isSefazChallengeResponse(response.status, html)) {
+          throw new AppError(
+            'O portal da SEFAZ bloqueou a leitura direta (CAPTCHA/Cloudflare). Conclua a verificação no navegador interno.',
+            422,
+            'NFCE_CAPTCHA_REQUIRED',
+          );
+        }
+
         throw new AppError(
           `Portal da SEFAZ retornou status ${response.status}`,
           502,
@@ -141,7 +157,6 @@ export class NfceParserService {
         );
       }
 
-      const html = await decodeResponseHtml(response);
       return { html, finalUrl: response.url || url };
     } finally {
       clearTimeout(timeout);
