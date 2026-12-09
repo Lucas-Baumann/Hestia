@@ -8,7 +8,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Search, Store, Tag, TrendingDown, TrendingUp } from 'lucide-react';
+import { GitMerge, Search, Store, Tag, TrendingDown, TrendingUp, X } from 'lucide-react';
 import {
   api,
   type HouseholdInflationDTO,
@@ -28,6 +28,12 @@ export function PricesPage() {
   const [detail, setDetail] = useState<ProductPriceDetailDTO | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [allProducts, setAllProducts] = useState<ProductPriceItemDTO[]>([]);
+  const [mergeQuery, setMergeQuery] = useState('');
+  const [mergeSourceId, setMergeSourceId] = useState<string | null>(null);
+  const [merging, setMerging] = useState(false);
+  const [mergeFeedback, setMergeFeedback] = useState<string | null>(null);
 
   const loadProducts = useCallback(async (query?: string) => {
     setLoading(true);
@@ -64,6 +70,44 @@ export function PricesPage() {
       .then((res) => setDetail(res))
       .finally(() => setLoadingDetail(false));
   }, [selectedId]);
+
+  async function openMergeModal() {
+    if (!detail) return;
+    setMergeQuery('');
+    setMergeSourceId(null);
+    setMergeFeedback(null);
+    setMergeOpen(true);
+    try {
+      const list = await api.listProductPrices();
+      setAllProducts(list.filter((p) => p.id !== detail.id));
+    } catch {
+      setAllProducts(products.filter((p) => p.id !== detail.id));
+    }
+  }
+
+  async function handleConfirmMerge() {
+    if (!detail || !mergeSourceId) return;
+    setMerging(true);
+    setMergeFeedback(null);
+    try {
+      const res = await api.mergeProducts(mergeSourceId, detail.id);
+      setMergeOpen(false);
+      await Promise.all([
+        loadProducts(search),
+        api.getHouseholdInflation().then(setInflation).catch(() => {}),
+        api.getProductPriceDetail(detail.id).then(setDetail),
+      ]);
+      setMergeFeedback(
+        `Mesclado com sucesso! ${res.movedItemsCount} registro(s) unificado(s) em "${res.targetProduct.canonicalName}".`,
+      );
+    } catch (err) {
+      setMergeFeedback(
+        err instanceof Error ? err.message : 'Não foi possível mesclar os produtos.',
+      );
+    } finally {
+      setMerging(false);
+    }
+  }
 
   const gridStroke = isDark ? '#232938' : '#E2E8F0';
   const tickColor = isDark ? '#94A3B8' : '#475569';
@@ -256,13 +300,29 @@ export function PricesPage() {
                     </p>
                   </div>
                 </div>
-                <div className="text-right">
-                  <div className="text-xs text-[var(--h-text-secondary)]">Último preço</div>
-                  <div className="text-xl font-bold tabular-nums">
-                    {formatCurrency(detail.analytics.lastPrice)}
+                <div className="flex items-start gap-4">
+                  <button
+                    type="button"
+                    onClick={() => void openMergeModal()}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[var(--h-border)] hover:bg-[var(--h-elevated)] text-[var(--h-text-secondary)] hover:text-[var(--h-text)] transition cursor-pointer"
+                    title="Unificar produto duplicado neste item"
+                  >
+                    <GitMerge size={14} />
+                    Mesclar duplicado
+                  </button>
+                  <div className="text-right">
+                    <div className="text-xs text-[var(--h-text-secondary)]">Último preço</div>
+                    <div className="text-xl font-bold tabular-nums">
+                      {formatCurrency(detail.analytics.lastPrice)}
+                    </div>
                   </div>
                 </div>
               </div>
+              {mergeFeedback && (
+                <div className="px-3 py-2 rounded-xl bg-[#10B981]/10 border border-[#10B981]/30 text-xs text-[#10B981] font-medium">
+                  {mergeFeedback}
+                </div>
+              )}
 
               {/* Price History LineChart */}
               <div className="space-y-2">
@@ -378,6 +438,103 @@ export function PricesPage() {
           )}
         </div>
       </div>
+
+      {/* Merge Duplicate Product Modal */}
+      {mergeOpen && detail && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-[var(--h-surface)] border border-[var(--h-border)] p-5 space-y-4 shadow-xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold">Mesclar produto duplicado</h3>
+                <p className="text-xs text-[var(--h-text-secondary)] mt-0.5">
+                  Escolha qual item duplicado será absorvido por{' '}
+                  <strong className="text-[var(--h-text)]">{detail.canonicalName}</strong>. O histórico
+                  de preços e apelidos das notas fiscais serão unificados.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMergeOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-[var(--h-elevated)] text-[var(--h-text-secondary)] cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="relative">
+              <Search
+                size={15}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--h-text-secondary)]"
+              />
+              <input
+                type="text"
+                value={mergeQuery}
+                onChange={(e) => setMergeQuery(e.target.value)}
+                placeholder="Filtrar produto duplicado..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl bg-[var(--h-bg)] border border-[var(--h-border)] text-sm focus:outline-none focus:border-[#DC2626]"
+              />
+            </div>
+
+            <div className="max-h-60 overflow-y-auto space-y-1.5 pr-1">
+              {allProducts
+                .filter((p) =>
+                  mergeQuery.trim()
+                    ? p.canonicalName.toLowerCase().includes(mergeQuery.trim().toLowerCase())
+                    : true,
+                )
+                .map((p) => {
+                  const selected = mergeSourceId === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setMergeSourceId(p.id)}
+                      className={`w-full text-left px-3 py-2.5 rounded-xl border transition cursor-pointer flex items-center justify-between gap-2 ${
+                        selected
+                          ? 'bg-[#DC2626]/10 border-[#DC2626] text-[var(--h-text)]'
+                          : 'bg-[var(--h-bg)] border-[var(--h-border)] hover:border-[var(--h-text-secondary)]'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium truncate">{p.canonicalName}</div>
+                        <div className="text-[11px] text-[var(--h-text-secondary)]">
+                          {p.analytics.purchaseCount} compra(s)
+                        </div>
+                      </div>
+                      <span className="text-xs font-semibold tabular-nums shrink-0">
+                        {formatCurrency(p.analytics.lastPrice)}
+                      </span>
+                    </button>
+                  );
+                })}
+              {allProducts.length === 0 && (
+                <p className="text-xs text-[var(--h-text-secondary)] text-center py-6">
+                  Nenhum outro produto disponível para mesclar.
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--h-border)]">
+              <button
+                type="button"
+                onClick={() => setMergeOpen(false)}
+                className="px-4 py-2 rounded-xl border border-[var(--h-border)] text-xs font-medium hover:bg-[var(--h-elevated)] cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={!mergeSourceId || merging}
+                onClick={() => void handleConfirmMerge()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+              >
+                <GitMerge size={14} />
+                {merging ? 'Mesclando...' : 'Mesclar produtos'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
