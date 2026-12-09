@@ -7,6 +7,7 @@ import {
   DEMO_CATEGORIES,
   DEMO_PRODUCTS,
   DEMO_RECEIPT_DETAILS,
+  DEMO_RECURRING_BILLS,
   DEMO_SHOPPING_ITEMS,
   DEMO_USER,
   getDemoExpenses,
@@ -56,6 +57,29 @@ export interface CategoryDTO {
   name: string;
   color: string;
   icon: string;
+  monthlyBudget?: number | null;
+}
+
+export interface HouseholdDetailsDTO {
+  id: string;
+  name: string;
+  inviteCode: string;
+  members: Array<{
+    role: 'OWNER' | 'MEMBER';
+    joinedAt: string;
+    user: { id: string; name: string; email: string };
+  }>;
+}
+
+export interface RecurringBillDTO {
+  id: string;
+  categoryId: string;
+  name: string;
+  dueDay: number;
+  isVariableAmount: boolean;
+  defaultAmount: string | null;
+  active: boolean;
+  category: CategoryDTO;
 }
 
 export interface ExpenseDTO {
@@ -86,6 +110,16 @@ export interface MonthlySummaryDTO {
     icon: string;
     total: number;
     count: number;
+    monthlyBudget?: number | null;
+  }>;
+  categoryBudgets: Array<{
+    categoryId: string;
+    name: string;
+    color: string;
+    icon: string;
+    spent: number;
+    budget: number;
+    percentUsed: number;
   }>;
   upcomingBills: ExpenseDTO[];
 }
@@ -370,11 +404,192 @@ export const api = {
         body: JSON.stringify({ inviteCode }),
       },
     ),
+  getCurrentHousehold: async (): Promise<HouseholdDetailsDTO> => {
+    if (demoMode) {
+      return {
+        id: DEMO_USER.households[0].id,
+        name: DEMO_USER.households[0].name,
+        inviteCode: DEMO_USER.households[0].inviteCode,
+        members: [
+          {
+            role: 'OWNER',
+            joinedAt: DEMO_USER.createdAt,
+            user: { id: DEMO_USER.id, name: 'Lucas', email: 'lucas@hestia.app' },
+          },
+          {
+            role: 'MEMBER',
+            joinedAt: DEMO_USER.createdAt,
+            user: { id: 'demo-user-2', name: 'Marina', email: 'marina@hestia.app' },
+          },
+        ],
+      };
+    }
+    return request<HouseholdDetailsDTO>('/households/current');
+  },
+  renameHousehold: async (name: string): Promise<{ id: string; name: string; inviteCode: string }> => {
+    if (demoMode) {
+      DEMO_USER.households[0].name = name.trim();
+      return {
+        id: DEMO_USER.households[0].id,
+        name: name.trim(),
+        inviteCode: DEMO_USER.households[0].inviteCode,
+      };
+    }
+    return request('/households/current', {
+      method: 'PATCH',
+      body: JSON.stringify({ name: name.trim() }),
+    });
+  },
+  regenerateInviteCode: async (): Promise<{ id: string; name: string; inviteCode: string }> => {
+    if (demoMode) {
+      const code = `HST-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+      DEMO_USER.households[0].inviteCode = code;
+      return {
+        id: DEMO_USER.households[0].id,
+        name: DEMO_USER.households[0].name,
+        inviteCode: code,
+      };
+    }
+    return request('/households/current/regenerate-invite', { method: 'POST' });
+  },
 
   // Categories
   listCategories: async (): Promise<CategoryDTO[]> => {
-    if (demoMode) return DEMO_CATEGORIES;
+    if (demoMode) return [...DEMO_CATEGORIES];
     return request<CategoryDTO[]>('/categories');
+  },
+  createCategory: async (body: {
+    name: string;
+    color: string;
+    icon?: string;
+    monthlyBudget?: number | null;
+  }): Promise<CategoryDTO> => {
+    if (demoMode) {
+      const created: CategoryDTO = {
+        id: `cat-demo-${Date.now()}`,
+        name: body.name.trim(),
+        color: body.color,
+        icon: body.icon ?? 'tag',
+        monthlyBudget: body.monthlyBudget ?? null,
+      };
+      DEMO_CATEGORIES.push(created);
+      return created;
+    }
+    return request<CategoryDTO>('/categories', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: body.name.trim(),
+        color: body.color,
+        icon: body.icon ?? 'tag',
+        ...(body.monthlyBudget !== undefined ? { monthlyBudget: body.monthlyBudget } : {}),
+      }),
+    });
+  },
+  updateCategory: async (
+    id: string,
+    body: { name?: string; color?: string; icon?: string; monthlyBudget?: number | null },
+  ): Promise<CategoryDTO> => {
+    if (demoMode) {
+      const target = DEMO_CATEGORIES.find((c) => c.id === id);
+      if (!target) throw new ApiError('Categoria não encontrada.', 404, 'CATEGORY_NOT_FOUND');
+      if (body.name !== undefined) target.name = body.name.trim();
+      if (body.color !== undefined) target.color = body.color;
+      if (body.icon !== undefined) target.icon = body.icon;
+      if (body.monthlyBudget !== undefined) target.monthlyBudget = body.monthlyBudget;
+      return { ...target };
+    }
+    return request<CategoryDTO>(`/categories/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    });
+  },
+  deleteCategory: async (id: string): Promise<void> => {
+    if (demoMode) {
+      const idx = DEMO_CATEGORIES.findIndex((c) => c.id === id);
+      if (idx >= 0) DEMO_CATEGORIES.splice(idx, 1);
+      return;
+    }
+    return request<void>(`/categories/${id}`, { method: 'DELETE' });
+  },
+
+  // Recurring Bills
+  listRecurringBills: async (): Promise<RecurringBillDTO[]> => {
+    if (demoMode) return [...DEMO_RECURRING_BILLS];
+    return request<RecurringBillDTO[]>('/recurring-bills');
+  },
+  createRecurringBill: async (body: {
+    categoryId: string;
+    name: string;
+    dueDay: number;
+    isVariableAmount: boolean;
+    defaultAmount?: number | null;
+  }): Promise<RecurringBillDTO> => {
+    if (demoMode) {
+      const cat = DEMO_CATEGORIES.find((c) => c.id === body.categoryId) ?? DEMO_CATEGORIES[0];
+      const created: RecurringBillDTO = {
+        id: `rb-demo-${Date.now()}`,
+        categoryId: cat.id,
+        name: body.name.trim(),
+        dueDay: body.dueDay,
+        isVariableAmount: body.isVariableAmount,
+        defaultAmount:
+          !body.isVariableAmount && body.defaultAmount != null
+            ? body.defaultAmount.toFixed(2)
+            : null,
+        active: true,
+        category: cat,
+      };
+      DEMO_RECURRING_BILLS.push(created);
+      return created;
+    }
+    return request<RecurringBillDTO>('/recurring-bills', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+  updateRecurringBill: async (
+    id: string,
+    body: {
+      categoryId?: string;
+      name?: string;
+      dueDay?: number;
+      isVariableAmount?: boolean;
+      defaultAmount?: number | null;
+      active?: boolean;
+    },
+  ): Promise<RecurringBillDTO> => {
+    if (demoMode) {
+      const target = DEMO_RECURRING_BILLS.find((b) => b.id === id);
+      if (!target) throw new ApiError('Conta recorrente não encontrada.', 404, 'NOT_FOUND');
+      if (body.name !== undefined) target.name = body.name.trim();
+      if (body.dueDay !== undefined) target.dueDay = body.dueDay;
+      if (body.isVariableAmount !== undefined) target.isVariableAmount = body.isVariableAmount;
+      if (body.defaultAmount !== undefined) {
+        target.defaultAmount =
+          body.defaultAmount != null ? Number(body.defaultAmount).toFixed(2) : null;
+      }
+      if (body.active !== undefined) target.active = body.active;
+      if (body.categoryId !== undefined) {
+        const cat = DEMO_CATEGORIES.find((c) => c.id === body.categoryId);
+        if (cat) {
+          target.categoryId = cat.id;
+          target.category = cat;
+        }
+      }
+      return { ...target };
+    }
+    return request<RecurringBillDTO>(`/recurring-bills/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    });
+  },
+  deleteRecurringBill: async (id: string): Promise<void> => {
+    if (demoMode) {
+      const idx = DEMO_RECURRING_BILLS.findIndex((b) => b.id === id);
+      if (idx >= 0) DEMO_RECURRING_BILLS.splice(idx, 1);
+      return;
+    }
+    return request<void>(`/recurring-bills/${id}`, { method: 'DELETE' });
   },
 
   // Expenses
@@ -482,6 +697,56 @@ export const api = {
       return DEMO_PRODUCTS.find((p) => p.id === id) ?? DEMO_PRODUCTS[0];
     }
     return request<ProductPriceDetailDTO>(`/products/${id}/prices`);
+  },
+  mergeProducts: async (
+    sourceProductId: string,
+    targetProductId: string,
+  ): Promise<{ targetProduct: { id: string; canonicalName: string }; movedItemsCount: number }> => {
+    if (demoMode) {
+      const sourceIdx = DEMO_PRODUCTS.findIndex((p) => p.id === sourceProductId);
+      const target = DEMO_PRODUCTS.find((p) => p.id === targetProductId);
+      if (sourceIdx < 0 || !target || sourceProductId === targetProductId) {
+        throw new ApiError('Selecione dois produtos diferentes.', 400, 'SAME_PRODUCT');
+      }
+      const source = DEMO_PRODUCTS[sourceIdx];
+      const movedItemsCount = source.history.length;
+      const mergedHistory = [...target.history, ...source.history].sort((a, b) =>
+        a.purchasedAt.localeCompare(b.purchasedAt),
+      );
+      target.history = mergedHistory;
+      if (mergedHistory.length > 0) {
+        const prices = mergedHistory.map((h) => h.unitPrice);
+        const latest = mergedHistory[mergedHistory.length - 1];
+        target.analytics = {
+          ...target.analytics,
+          lastPrice: latest.unitPrice,
+          lastPurchasedAt: latest.purchasedAt,
+          lowestPrice: Math.min(...prices),
+          highestPrice: Math.max(...prices),
+          averagePrice: Number(
+            (prices.reduce((acc, v) => acc + v, 0) / prices.length).toFixed(2),
+          ),
+          purchaseCount: mergedHistory.length,
+        };
+      }
+      for (const item of DEMO_SHOPPING_ITEMS) {
+        if (item.productId === sourceProductId) {
+          item.productId = targetProductId;
+        }
+      }
+      DEMO_PRODUCTS.splice(sourceIdx, 1);
+      return {
+        targetProduct: { id: target.id, canonicalName: target.canonicalName },
+        movedItemsCount,
+      };
+    }
+    return request<{ targetProduct: { id: string; canonicalName: string }; movedItemsCount: number }>(
+      '/products/merge',
+      {
+        method: 'POST',
+        body: JSON.stringify({ sourceProductId, targetProductId }),
+      },
+    );
   },
   getHouseholdInflation: async (): Promise<HouseholdInflationDTO> => {
     if (demoMode) {

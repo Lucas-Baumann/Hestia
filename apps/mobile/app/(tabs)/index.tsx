@@ -349,6 +349,44 @@ export default function DashboardScreen() {
           )}
           </View>
         </View>
+
+        {/* Monthly Category Budgets */}
+        {summary && summary.categoryBudgets && summary.categoryBudgets.length > 0 ? (
+          <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Orçamentos Mensais</Text>
+              <Pressable onPress={() => router.push('/settings')}>
+                <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }}>Ajustar limites</Text>
+              </Pressable>
+            </View>
+            {summary.categoryBudgets.map((b) => {
+              const barPct = Math.min(100, Math.max(4, Math.round(b.percentUsed)));
+              const isOver = b.percentUsed >= 100;
+              const isNear = !isOver && b.percentUsed >= 80;
+              const statusColor = isOver ? '#EF4444' : isNear ? colors.warning : '#10B981';
+              const diff = Math.abs(b.budget - b.spent);
+              return (
+                <View key={b.categoryId} style={styles.catRow}>
+                  <View style={styles.catHeader}>
+                    <View style={styles.catLabelWrap}>
+                      <View style={[styles.dot, { backgroundColor: b.color }]} />
+                      <Text style={{ color: colors.textPrimary, fontWeight: '600' }}>{b.name}</Text>
+                    </View>
+                    <Text style={{ color: statusColor, fontWeight: '700', fontSize: 12 }}>
+                      {b.percentUsed.toFixed(0)}% · {formatBRL(b.spent)} / {formatBRL(b.budget)}
+                    </Text>
+                  </View>
+                  <View style={[styles.barTrack, { backgroundColor: colors.background }]}>
+                    <View style={[styles.barFill, { width: `${barPct}%`, backgroundColor: statusColor }]} />
+                  </View>
+                  <Text style={{ color: isOver ? '#EF4444' : colors.textSecondary, fontSize: 11 }}>
+                    {isOver ? `Excedeu em ${formatBRL(diff)}` : `Disponível: ${formatBRL(diff)}`}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
       </ScrollView>
 
       {/* Quick modal for AWAITING_AMOUNT bill tapped from Dashboard */}

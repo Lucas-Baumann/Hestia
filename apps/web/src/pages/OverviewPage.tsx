@@ -26,7 +26,7 @@ import { useTheme } from '../contexts/ThemeContext';
 interface OverviewPageProps {
   month: string;
   onSelectMonth: (month: string) => void;
-  onNavigate: (tab: 'bills' | 'prices' | 'receipts') => void;
+  onNavigate: (tab: 'bills' | 'prices' | 'receipts' | 'settings') => void;
 }
 
 interface MonthTrendPoint {
@@ -381,6 +381,75 @@ export function OverviewPage({ month, onSelectMonth, onNavigate }: OverviewPageP
           )}
         </div>
       </div>
+
+      {/* Category Budgets Progress */}
+      {summary && summary.categoryBudgets && summary.categoryBudgets.length > 0 && (
+        <div className="p-5 rounded-2xl border border-[var(--h-border)] bg-[var(--h-surface)] space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold">Orçamentos por Categoria</h2>
+              <p className="text-xs text-[var(--h-text-secondary)]">
+                Limites mensais configurados para acompanhar os gastos da casa
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('settings')}
+              className="text-xs font-medium text-[#EF4444] hover:underline cursor-pointer"
+            >
+              Configurar limites →
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {summary.categoryBudgets.map((b) => {
+              const barPct = Math.min(100, Math.round(b.percentUsed));
+              const isOver = b.percentUsed >= 100;
+              const isNear = !isOver && b.percentUsed >= 80;
+              const barColor = isOver ? '#EF4444' : isNear ? '#F59E0B' : '#10B981';
+              const diff = Math.abs(b.budget - b.spent);
+              return (
+                <div
+                  key={b.categoryId}
+                  className="p-3.5 rounded-xl border border-[var(--h-border)] bg-[var(--h-bg)] space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: b.color }}
+                      />
+                      <span className="text-xs font-semibold truncate">{b.name}</span>
+                    </div>
+                    <span
+                      className="text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-full"
+                      style={{ backgroundColor: `${barColor}18`, color: barColor }}
+                    >
+                      {b.percentUsed.toFixed(0)}%
+                    </span>
+                  </div>
+                  <div className="h-2 rounded-full bg-[var(--h-surface)] overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{ width: `${barPct}%`, backgroundColor: barColor }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-[var(--h-text-secondary)] tabular-nums">
+                    <span>
+                      <strong className="text-[var(--h-text)]">{formatCurrency(b.spent)}</strong> de{' '}
+                      {formatCurrency(b.budget)}
+                    </span>
+                    <span style={{ color: isOver ? '#EF4444' : isNear ? '#F59E0B' : undefined }}>
+                      {isOver
+                        ? `Excedeu ${formatCurrency(diff)}`
+                        : `Restam ${formatCurrency(diff)}`}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Upcoming / Pending Bills */}
       <div className="p-5 rounded-2xl border border-[var(--h-border)] bg-[var(--h-surface)] space-y-4">

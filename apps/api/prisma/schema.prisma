@@ -85,12 +85,13 @@ model HouseholdMember {
 }
 
 model Category {
-  id          String   @id @default(uuid()) @db.Uuid
-  householdId String   @map("household_id") @db.Uuid
-  name        String
-  color       String   @default("#DC2626")
-  icon        String   @default("tag")
-  createdAt   DateTime @default(now()) @map("created_at")
+  id            String   @id @default(uuid()) @db.Uuid
+  householdId   String   @map("household_id") @db.Uuid
+  name          String
+  color         String   @default("#DC2626")
+  icon          String   @default("tag")
+  monthlyBudget Decimal? @map("monthly_budget") @db.Decimal(10, 2)
+  createdAt     DateTime @default(now()) @map("created_at")
 
   household      Household       @relation(fields: [householdId], references: [id], onDelete: Cascade)
   recurringBills RecurringBill[]

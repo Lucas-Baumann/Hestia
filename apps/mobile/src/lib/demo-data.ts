@@ -27,12 +27,12 @@ export const DEMO_ME: MeResponseDTO = {
 };
 
 export const DEMO_CATEGORIES: CategoryDTO[] = [
-  { id: 'cat-mercado', name: 'Mercado', color: '#DC2626', icon: 'shopping-cart' },
-  { id: 'cat-moradia', name: 'Moradia', color: '#2563EB', icon: 'home' },
-  { id: 'cat-contas', name: 'Contas', color: '#F59E0B', icon: 'zap' },
-  { id: 'cat-internet', name: 'Internet & TV', color: '#8B5CF6', icon: 'wifi' },
-  { id: 'cat-transporte', name: 'Transporte', color: '#06B6D4', icon: 'car' },
-  { id: 'cat-lazer', name: 'Lazer', color: '#10B981', icon: 'sparkles' },
+  { id: 'cat-mercado', name: 'Mercado', color: '#DC2626', icon: 'shopping-cart', monthlyBudget: 1200 },
+  { id: 'cat-moradia', name: 'Moradia', color: '#2563EB', icon: 'home', monthlyBudget: null },
+  { id: 'cat-contas', name: 'Contas', color: '#F59E0B', icon: 'zap', monthlyBudget: 450 },
+  { id: 'cat-internet', name: 'Internet & TV', color: '#8B5CF6', icon: 'wifi', monthlyBudget: null },
+  { id: 'cat-transporte', name: 'Transporte', color: '#06B6D4', icon: 'car', monthlyBudget: 400 },
+  { id: 'cat-lazer', name: 'Lazer', color: '#10B981', icon: 'sparkles', monthlyBudget: 350 },
 ];
 
 export const DEMO_RECURRING_BILLS: RecurringBillDTO[] = [
@@ -174,7 +174,15 @@ export function getDemoSummary(month: string): MonthlySummaryDTO {
 
   const catMap = new Map<
     string,
-    { categoryId: string; name: string; color: string; icon: string; total: number; count: number }
+    {
+      categoryId: string;
+      name: string;
+      color: string;
+      icon: string;
+      total: number;
+      count: number;
+      monthlyBudget: number | null;
+    }
   >();
 
   for (const exp of list) {
@@ -183,6 +191,7 @@ export function getDemoSummary(month: string): MonthlySummaryDTO {
     else if (exp.status === 'PENDING') totalPending += val;
     else awaitingAmountCount += 1;
 
+    const catDef = DEMO_CATEGORIES.find((c) => c.id === exp.categoryId);
     const existing = catMap.get(exp.categoryId);
     if (existing) {
       existing.total = Number((existing.total + val).toFixed(2));
@@ -190,14 +199,33 @@ export function getDemoSummary(month: string): MonthlySummaryDTO {
     } else {
       catMap.set(exp.categoryId, {
         categoryId: exp.category.id,
-        name: exp.category.name,
-        color: exp.category.color,
-        icon: exp.category.icon,
+        name: catDef?.name ?? exp.category.name,
+        color: catDef?.color ?? exp.category.color,
+        icon: catDef?.icon ?? exp.category.icon,
         total: Number(val.toFixed(2)),
         count: 1,
+        monthlyBudget: catDef?.monthlyBudget ?? null,
       });
     }
   }
+
+  const categoryBudgets = DEMO_CATEGORIES.filter(
+    (c) => typeof c.monthlyBudget === 'number' && c.monthlyBudget > 0,
+  )
+    .map((c) => {
+      const budget = c.monthlyBudget!;
+      const spent = Number((catMap.get(c.id)?.total ?? 0).toFixed(2));
+      return {
+        categoryId: c.id,
+        name: c.name,
+        color: c.color,
+        icon: c.icon,
+        spent,
+        budget,
+        percentUsed: Number(((spent / budget) * 100).toFixed(1)),
+      };
+    })
+    .sort((a, b) => b.percentUsed - a.percentUsed);
 
   return {
     month,
@@ -206,6 +234,7 @@ export function getDemoSummary(month: string): MonthlySummaryDTO {
     totalPlanned: Number((totalPaid + totalPending).toFixed(2)),
     awaitingAmountCount,
     byCategory: Array.from(catMap.values()).sort((a, b) => b.total - a.total),
+    categoryBudgets,
     upcomingBills: list.filter((e) => e.status !== 'PAID').slice(0, 5),
   };
 }

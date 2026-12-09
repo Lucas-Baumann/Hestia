@@ -8,6 +8,28 @@ import { AppError } from '../../lib/errors.js';
 
 const UpdateCategoryInputSchema = CreateCategoryInputSchema.partial();
 
+function serializeCategory<
+  T extends {
+    id: string;
+    householdId: string;
+    name: string;
+    color: string;
+    icon: string;
+    monthlyBudget: unknown;
+    createdAt: Date;
+  },
+>(c: T) {
+  return {
+    id: c.id,
+    householdId: c.householdId,
+    name: c.name,
+    color: c.color,
+    icon: c.icon,
+    monthlyBudget: c.monthlyBudget !== null && c.monthlyBudget !== undefined ? Number(c.monthlyBudget) : null,
+    createdAt: c.createdAt,
+  };
+}
+
 export async function categoryRoutes(app: FastifyInstance) {
   const typedApp = app.withTypeProvider<ZodTypeProvider>();
 
@@ -19,10 +41,11 @@ export async function categoryRoutes(app: FastifyInstance) {
       security: [{ bearerAuth: [] }],
     },
   }, async (request) => {
-    return prisma.category.findMany({
+    const rows = await prisma.category.findMany({
       where: { householdId: request.householdId! },
       orderBy: { name: 'asc' },
     });
+    return rows.map(serializeCategory);
   });
 
   typedApp.post('/categories', {
@@ -34,7 +57,7 @@ export async function categoryRoutes(app: FastifyInstance) {
       body: CreateCategoryInputSchema,
     },
   }, async (request, reply) => {
-    const { name, color, icon } = request.body;
+    const { name, color, icon, monthlyBudget } = request.body;
 
     const existing = await prisma.category.findUnique({
       where: {
@@ -55,10 +78,11 @@ export async function categoryRoutes(app: FastifyInstance) {
         name,
         color,
         icon,
+        ...(monthlyBudget !== undefined ? { monthlyBudget } : {}),
       },
     });
 
-    return reply.status(201).send(category);
+    return reply.status(201).send(serializeCategory(category));
   });
 
   typedApp.patch('/categories/:id', {
@@ -79,10 +103,11 @@ export async function categoryRoutes(app: FastifyInstance) {
       throw new AppError('Categoria não encontrada', 404, 'CATEGORY_NOT_FOUND');
     }
 
-    return prisma.category.update({
+    const updated = await prisma.category.update({
       where: { id: existing.id },
       data: request.body,
     });
+    return serializeCategory(updated);
   });
 
   typedApp.delete('/categories/:id', {

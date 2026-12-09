@@ -163,6 +163,7 @@ export interface CategoryDTO {
   name: string;
   color: string;
   icon: string;
+  monthlyBudget?: number | null;
 }
 
 export interface RecurringBillDTO {
@@ -204,6 +205,16 @@ export interface MonthlySummaryDTO {
     icon: string;
     total: number;
     count: number;
+    monthlyBudget?: number | null;
+  }>;
+  categoryBudgets: Array<{
+    categoryId: string;
+    name: string;
+    color: string;
+    icon: string;
+    spent: number;
+    budget: number;
+    percentUsed: number;
   }>;
   upcomingBills: ExpenseDTO[];
 }
@@ -476,20 +487,49 @@ export const api = {
       body: JSON.stringify({ name }),
     });
   },
-  createCategory: async (body: { name: string; color: string; icon?: string }): Promise<CategoryDTO> => {
+  createCategory: async (body: {
+    name: string;
+    color: string;
+    icon?: string;
+    monthlyBudget?: number | null;
+  }): Promise<CategoryDTO> => {
     if (g.__hestiaDemoMode) {
       const created: CategoryDTO = {
         id: `cat-demo-${Date.now()}`,
         name: body.name.trim(),
         color: body.color,
         icon: body.icon ?? 'tag',
+        monthlyBudget: body.monthlyBudget ?? null,
       };
       DEMO_CATEGORIES.push(created);
       return created;
     }
     return request<CategoryDTO>('/categories', {
       method: 'POST',
-      body: JSON.stringify({ name: body.name.trim(), color: body.color, icon: body.icon ?? 'tag' }),
+      body: JSON.stringify({
+        name: body.name.trim(),
+        color: body.color,
+        icon: body.icon ?? 'tag',
+        ...(body.monthlyBudget !== undefined ? { monthlyBudget: body.monthlyBudget } : {}),
+      }),
+    });
+  },
+  updateCategory: async (
+    id: string,
+    body: { name?: string; color?: string; icon?: string; monthlyBudget?: number | null },
+  ): Promise<CategoryDTO> => {
+    if (g.__hestiaDemoMode) {
+      const target = DEMO_CATEGORIES.find((c) => c.id === id);
+      if (!target) throw new ApiError('Categoria não encontrada.', 404, 'CATEGORY_NOT_FOUND');
+      if (body.name !== undefined) target.name = body.name.trim();
+      if (body.color !== undefined) target.color = body.color;
+      if (body.icon !== undefined) target.icon = body.icon;
+      if (body.monthlyBudget !== undefined) target.monthlyBudget = body.monthlyBudget;
+      return { ...target };
+    }
+    return request<CategoryDTO>(`/categories/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
     });
   },
   deleteCategory: async (id: string): Promise<void> => {
@@ -671,16 +711,55 @@ export const api = {
   },
 
   // Receipts & NFC-e
-  parseNfce: (url: string) =>
-    request<ParsedNfceDTO>('/receipts/parse-nfce', {
+  parseNfce: async (url: string): Promise<ParsedNfceDTO> => {
+    if (g.__hestiaDemoMode) {
+      return {
+        uf: 'MG',
+        adapterUsed: 'demo-mode',
+        store: {
+          name: 'ASSAI ATACADISTA LTDA',
+          cnpj: '06.057.223/0001-71',
+          city: 'Belo Horizonte',
+        },
+        purchasedAt: new Date().toISOString(),
+        totalAmount: 77.78,
+        nfceUrl: url,
+        items: [
+          {
+            rawName: 'CAFE PILAO TRAD 500G',
+            canonicalName: 'Café Pilão 500g',
+            normalizedKey: 'cafe pilao 500g',
+            quantity: 2,
+            unit: 'un',
+            unitPrice: 17.9,
+            totalPrice: 35.8,
+          },
+          {
+            rawName: 'AZEITE GALLO EV 500ML',
+            canonicalName: 'Azeite Gallo Extra Virgem 500ml',
+            normalizedKey: 'azeite gallo extra virgem 500ml',
+            quantity: 1,
+            unit: 'ml',
+            unitPrice: 41.98,
+            totalPrice: 41.98,
+          },
+        ],
+      };
+    }
+    return request<ParsedNfceDTO>('/receipts/parse-nfce', {
       method: 'POST',
       body: JSON.stringify({ url }),
-    }),
-  parseNfceHtml: (url: string, html: string) =>
-    request<ParsedNfceDTO>('/receipts/parse-html', {
+    });
+  },
+  parseNfceHtml: async (url: string, html: string): Promise<ParsedNfceDTO> => {
+    if (g.__hestiaDemoMode) {
+      return api.parseNfce(url);
+    }
+    return request<ParsedNfceDTO>('/receipts/parse-html', {
       method: 'POST',
       body: JSON.stringify({ url, html }),
-    }),
+    });
+  },
   createReceipt: async (body: CreateReceiptInput) => {
     if (g.__hestiaDemoMode) {
       const id = `rec-demo-${Date.now()}`;
@@ -816,6 +895,56 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ canonicalName }),
     });
+  },
+  mergeProducts: async (
+    sourceProductId: string,
+    targetProductId: string,
+  ): Promise<{ targetProduct: { id: string; canonicalName: string }; movedItemsCount: number }> => {
+    if (g.__hestiaDemoMode) {
+      const sourceIdx = DEMO_PRODUCTS.findIndex((p) => p.id === sourceProductId);
+      const target = DEMO_PRODUCTS.find((p) => p.id === targetProductId);
+      if (sourceIdx < 0 || !target || sourceProductId === targetProductId) {
+        throw new ApiError('Selecione dois produtos diferentes.', 400, 'SAME_PRODUCT');
+      }
+      const source = DEMO_PRODUCTS[sourceIdx]!;
+      const movedItemsCount = source.history.length;
+      const mergedHistory = [...target.history, ...source.history].sort((a, b) =>
+        a.purchasedAt.localeCompare(b.purchasedAt),
+      );
+      target.history = mergedHistory;
+      if (mergedHistory.length > 0) {
+        const prices = mergedHistory.map((h) => h.unitPrice);
+        const latest = mergedHistory[mergedHistory.length - 1]!;
+        target.analytics = {
+          ...target.analytics,
+          lastPrice: latest.unitPrice,
+          lastPurchasedAt: latest.purchasedAt,
+          lowestPrice: Math.min(...prices),
+          highestPrice: Math.max(...prices),
+          averagePrice: Number(
+            (prices.reduce((acc, v) => acc + v, 0) / prices.length).toFixed(2),
+          ),
+          purchaseCount: mergedHistory.length,
+        };
+      }
+      for (const item of DEMO_SHOPPING_ITEMS) {
+        if (item.productId === sourceProductId) {
+          item.productId = targetProductId;
+        }
+      }
+      DEMO_PRODUCTS.splice(sourceIdx, 1);
+      return {
+        targetProduct: { id: target.id, canonicalName: target.canonicalName },
+        movedItemsCount,
+      };
+    }
+    return request<{ targetProduct: { id: string; canonicalName: string }; movedItemsCount: number }>(
+      '/products/merge',
+      {
+        method: 'POST',
+        body: JSON.stringify({ sourceProductId, targetProductId }),
+      },
+    );
   },
 
   // Shopping List

@@ -96,14 +96,23 @@ export async function expenseRoutes(app: FastifyInstance) {
     await generateMonthlyBillsForHousehold(request.householdId!, month);
     const { start, end } = getMonthDateRange(month);
 
-    const expenses = await prisma.expense.findMany({
-      where: {
-        householdId: request.householdId!,
-        dueDate: { gte: start, lt: end },
-      },
-      include: { category: true },
-      orderBy: { dueDate: 'asc' },
-    });
+    const [expenses, budgetedCategories] = await Promise.all([
+      prisma.expense.findMany({
+        where: {
+          householdId: request.householdId!,
+          dueDate: { gte: start, lt: end },
+        },
+        include: { category: true },
+        orderBy: { dueDate: 'asc' },
+      }),
+      prisma.category.findMany({
+        where: {
+          householdId: request.householdId!,
+          monthlyBudget: { not: null },
+        },
+        orderBy: { name: 'asc' },
+      }),
+    ]);
 
     let totalPaid = 0;
     let totalPending = 0;
@@ -111,7 +120,15 @@ export async function expenseRoutes(app: FastifyInstance) {
 
     const categoryMap = new Map<
       string,
-      { categoryId: string; name: string; color: string; icon: string; total: number; count: number }
+      {
+        categoryId: string;
+        name: string;
+        color: string;
+        icon: string;
+        total: number;
+        count: number;
+        monthlyBudget: number | null;
+      }
     >();
 
     for (const exp of expenses) {
@@ -137,9 +154,30 @@ export async function expenseRoutes(app: FastifyInstance) {
           icon: exp.category.icon,
           total: Number(numericAmount.toFixed(2)),
           count: 1,
+          monthlyBudget:
+            exp.category.monthlyBudget !== null ? Number(exp.category.monthlyBudget) : null,
         });
       }
     }
+
+    const categoryBudgets = budgetedCategories
+      .map((cat) => {
+        const budget = Number(cat.monthlyBudget ?? 0);
+        if (budget <= 0) return null;
+        const spent = categoryMap.get(cat.id)?.total ?? 0;
+        const percentUsed = Number(((spent / budget) * 100).toFixed(1));
+        return {
+          categoryId: cat.id,
+          name: cat.name,
+          color: cat.color,
+          icon: cat.icon,
+          spent,
+          budget,
+          percentUsed,
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null)
+      .sort((a, b) => b.percentUsed - a.percentUsed);
 
     const upcomingBills = expenses
       .filter((e) => e.status !== 'PAID')
@@ -152,6 +190,7 @@ export async function expenseRoutes(app: FastifyInstance) {
       totalPlanned: Number((totalPaid + totalPending).toFixed(2)),
       awaitingAmountCount,
       byCategory: Array.from(categoryMap.values()).sort((a, b) => b.total - a.total),
+      categoryBudgets,
       upcomingBills,
     };
   });

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -42,6 +43,12 @@ export default function HouseSettingsScreen() {
   const [categories, setCategories] = useState<CategoryDTO[]>([]);
   const [newCatName, setNewCatName] = useState('');
   const [newCatColor, setNewCatColor] = useState(COLOR_SWATCHES[0]!);
+  const [newCatBudget, setNewCatBudget] = useState('');
+  const [editingCat, setEditingCat] = useState<CategoryDTO | null>(null);
+  const [editCatName, setEditCatName] = useState('');
+  const [editCatColor, setEditCatColor] = useState(COLOR_SWATCHES[0]!);
+  const [editCatBudget, setEditCatBudget] = useState('');
+  const [savingCat, setSavingCat] = useState(false);
   const [savingName, setSavingName] = useState(false);
   const [creatingCat, setCreatingCat] = useState(false);
 
@@ -81,20 +88,71 @@ export default function HouseSettingsScreen() {
     }
   }
 
+  function parseBudgetInput(raw: string): number | null {
+    const clean = raw.trim().replace(',', '.');
+    if (!clean) return null;
+    const num = Number(clean);
+    return Number.isFinite(num) && num > 0 ? Number(num.toFixed(2)) : NaN;
+  }
+
   async function handleCreateCategory() {
     if (newCatName.trim().length < 2) {
       Alert.alert('Atenção', 'Informe um nome com pelo menos 2 letras.');
       return;
     }
+    const parsedBudget = parseBudgetInput(newCatBudget);
+    if (Number.isNaN(parsedBudget)) {
+      Alert.alert('Limite inválido', 'Informe um valor positivo para o limite mensal ou deixe vazio.');
+      return;
+    }
     setCreatingCat(true);
     try {
-      await api.createCategory({ name: newCatName.trim(), color: newCatColor });
+      await api.createCategory({
+        name: newCatName.trim(),
+        color: newCatColor,
+        monthlyBudget: parsedBudget,
+      });
       setNewCatName('');
+      setNewCatBudget('');
       await loadSettings();
     } catch (err) {
       Alert.alert('Erro', err instanceof Error ? err.message : 'Não foi possível criar a categoria.');
     } finally {
       setCreatingCat(false);
+    }
+  }
+
+  function openEditCategory(cat: CategoryDTO) {
+    setEditingCat(cat);
+    setEditCatName(cat.name);
+    setEditCatColor(cat.color);
+    setEditCatBudget(cat.monthlyBudget != null ? String(cat.monthlyBudget) : '');
+  }
+
+  async function handleSaveCategoryEdit() {
+    if (!editingCat) return;
+    if (editCatName.trim().length < 2) {
+      Alert.alert('Atenção', 'Informe um nome com pelo menos 2 letras.');
+      return;
+    }
+    const parsedBudget = parseBudgetInput(editCatBudget);
+    if (Number.isNaN(parsedBudget)) {
+      Alert.alert('Limite inválido', 'Informe um valor positivo para o limite mensal ou deixe em branco para remover.');
+      return;
+    }
+    setSavingCat(true);
+    try {
+      await api.updateCategory(editingCat.id, {
+        name: editCatName.trim(),
+        color: editCatColor,
+        monthlyBudget: parsedBudget,
+      });
+      setEditingCat(null);
+      await loadSettings();
+    } catch (err) {
+      Alert.alert('Erro', err instanceof Error ? err.message : 'Não foi possível atualizar a categoria.');
+    } finally {
+      setSavingCat(false);
     }
   }
 
@@ -233,6 +291,18 @@ export default function HouseSettingsScreen() {
             </Pressable>
           </View>
 
+          <TextInput
+            value={newCatBudget}
+            onChangeText={setNewCatBudget}
+            keyboardType="decimal-pad"
+            placeholder="Limite mensal opcional (R$, ex.: 800)"
+            placeholderTextColor={colors.textSecondary}
+            style={[
+              styles.input,
+              { backgroundColor: colors.background, borderColor: colors.border, color: colors.textPrimary },
+            ]}
+          />
+
           <View style={styles.swatchRow}>
             {COLOR_SWATCHES.map((hex) => (
               <Pressable
@@ -257,9 +327,19 @@ export default function HouseSettingsScreen() {
                 style={[styles.catRow, { backgroundColor: colors.background, borderColor: colors.border }]}
               >
                 <View style={[styles.catDot, { backgroundColor: cat.color }]} />
-                <Text style={{ color: colors.textPrimary, fontWeight: '600', flex: 1 }}>
-                  {cat.name}
-                </Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.textPrimary, fontWeight: '600' }}>
+                    {cat.name}
+                  </Text>
+                  {cat.monthlyBudget != null ? (
+                    <Text style={{ color: colors.textSecondary, fontSize: 11 }}>
+                      Limite: R$ {cat.monthlyBudget.toFixed(2).replace('.', ',')} / mês
+                    </Text>
+                  ) : null}
+                </View>
+                <Pressable onPress={() => openEditCategory(cat)} style={{ padding: 6 }}>
+                  <Ionicons name="pencil-outline" size={16} color={colors.textSecondary} />
+                </Pressable>
                 <Pressable onPress={() => handleDeleteCategory(cat)} style={{ padding: 6 }}>
                   <Ionicons name="trash-outline" size={16} color={colors.textSecondary} />
                 </Pressable>
@@ -268,6 +348,68 @@ export default function HouseSettingsScreen() {
           </View>
         </View>
       </ScrollView>
+
+      <Modal visible={!!editingCat} transparent animationType="fade">
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
+              Editar categoria
+            </Text>
+            <TextInput
+              value={editCatName}
+              onChangeText={setEditCatName}
+              placeholder="Nome da categoria"
+              placeholderTextColor={colors.textSecondary}
+              style={[
+                styles.input,
+                { backgroundColor: colors.background, borderColor: colors.border, color: colors.textPrimary },
+              ]}
+            />
+            <TextInput
+              value={editCatBudget}
+              onChangeText={setEditCatBudget}
+              keyboardType="decimal-pad"
+              placeholder="Limite mensal em R$ (vazio = sem limite)"
+              placeholderTextColor={colors.textSecondary}
+              style={[
+                styles.input,
+                { backgroundColor: colors.background, borderColor: colors.border, color: colors.textPrimary },
+              ]}
+            />
+            <View style={styles.swatchRow}>
+              {COLOR_SWATCHES.map((hex) => (
+                <Pressable
+                  key={hex}
+                  onPress={() => setEditCatColor(hex)}
+                  style={[
+                    styles.swatch,
+                    {
+                      backgroundColor: hex,
+                      borderWidth: editCatColor === hex ? 3 : 0,
+                      borderColor: colors.textPrimary,
+                    },
+                  ]}
+                />
+              ))}
+            </View>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Pressable
+                onPress={() => setEditingCat(null)}
+                style={[styles.primaryBtn, { flex: 1, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border }]}
+              >
+                <Text style={{ color: colors.textPrimary, fontWeight: '600' }}>Cancelar</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => void handleSaveCategoryEdit()}
+                disabled={savingCat}
+                style={[styles.primaryBtn, { flex: 1, backgroundColor: colors.primary, opacity: savingCat ? 0.6 : 1 }]}
+              >
+                <Text style={{ color: '#FFF', fontWeight: '700' }}>Salvar</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -312,4 +454,16 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
   },
   catDot: { width: 12, height: 12, borderRadius: 6 },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  modalCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 18,
+    gap: 12,
+  },
 });

@@ -89,6 +89,7 @@ export const CreateCategoryInputSchema = z.object({
   name: z.string().trim().min(2).max(50),
   color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default('#DC2626'),
   icon: z.string().trim().min(1).max(40).default('tag'),
+  monthlyBudget: z.number().positive().nullable().optional(),
 });
 export type CreateCategoryInput = z.infer<typeof CreateCategoryInputSchema>;
 
