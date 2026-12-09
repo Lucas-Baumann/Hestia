@@ -8,6 +8,7 @@ import {
   LogOut,
   Moon,
   ReceiptText,
+  Settings,
   Sparkles,
   Sun,
   Tag,
@@ -22,10 +23,11 @@ import { BillsPage } from './pages/BillsPage';
 import { PricesPage } from './pages/PricesPage';
 import { ReceiptsPage } from './pages/ReceiptsPage';
 import { ShoppingListPage } from './pages/ShoppingListPage';
+import { SettingsPage } from './pages/SettingsPage';
 import { getCurrentMonth } from './lib/format';
 import { api } from './lib/api';
 
-type TabKey = 'overview' | 'bills' | 'shopping' | 'prices' | 'receipts';
+type TabKey = 'overview' | 'bills' | 'shopping' | 'prices' | 'receipts' | 'settings';
 
 const NAV_ITEMS: Array<{ key: TabKey; label: string; icon: typeof LayoutDashboard }> = [
   { key: 'overview', label: 'Visão Geral', icon: LayoutDashboard },
@@ -33,6 +35,7 @@ const NAV_ITEMS: Array<{ key: TabKey; label: string; icon: typeof LayoutDashboar
   { key: 'shopping', label: 'Lista de Compras', icon: CheckSquare },
   { key: 'prices', label: 'Preços & Mercados', icon: Tag },
   { key: 'receipts', label: 'Histórico NFC-e', icon: History },
+  { key: 'settings', label: 'Configurações', icon: Settings },
 ];
 
 export function App() {
@@ -324,6 +327,7 @@ export function App() {
         {tab === 'shopping' && <ShoppingListPage />}
         {tab === 'prices' && <PricesPage />}
         {tab === 'receipts' && <ReceiptsPage />}
+        {tab === 'settings' && <SettingsPage onHouseholdUpdated={refreshMe} />}
       </main>
     </div>
   );
