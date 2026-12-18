@@ -34,6 +34,101 @@ async function getUserHouseholdId(userId: string): Promise<string | null> {
   return membership?.householdId ?? null;
 }
 
+function formatHHmmInTimezone(date: Date, timezone: string): string {
+  return new Intl.DateTimeFormat('pt-BR', {
+    timeZone: timezone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(date);
+}
+
+async function assertNoTimeConflict(params: {
+  userId: string;
+  householdId: string | null;
+  startAt: Date;
+  endAt: Date;
+  allDay: boolean;
+  excludeItemId?: string;
+}): Promise<void> {
+  if (params.allDay || params.endAt.getTime() <= params.startAt.getTime()) return;
+
+  const user = await prisma.user.findUnique({
+    where: { id: params.userId },
+    select: { timezone: true },
+  });
+  const timezone = user?.timezone ?? 'America/Sao_Paulo';
+  const targetDate = getTodayLocalDateInTimezone(timezone, params.startAt);
+
+  const candidates = await prisma.irisCalendarItem.findMany({
+    where: {
+      allDay: false,
+      status: { not: 'CANCELLED' },
+      ...(params.excludeItemId ? { id: { not: params.excludeItemId } } : {}),
+      OR: [
+        { scope: 'PERSONAL', userId: params.userId },
+        ...(params.householdId ? [{ scope: 'SHARED' as const, householdId: params.householdId }] : []),
+      ],
+    },
+    include: {
+      user: { select: { id: true, name: true } },
+      overrides: true,
+    },
+  });
+
+  const newStartMs = params.startAt.getTime();
+  const newEndMs = params.endAt.getTime();
+
+  for (const item of candidates) {
+    const startLocalDate = item.localDate ?? getTodayLocalDateInTimezone(timezone, item.startAt);
+    const untilLocalDate = item.recurrenceUntil
+      ? getTodayLocalDateInTimezone(timezone, item.recurrenceUntil)
+      : null;
+
+    const matches = matchesRecurrence(
+      {
+        recurrenceType: item.recurrenceType,
+        recurrenceInterval: item.recurrenceInterval,
+        recurrenceDaysOfWeek: item.recurrenceDaysOfWeek,
+        recurrenceDayOfMonth: item.recurrenceDayOfMonth,
+        recurrenceUntilLocalDate: untilLocalDate,
+      },
+      startLocalDate,
+      targetDate,
+    );
+    if (!matches) continue;
+
+    const override = item.overrides.find((o) => o.occurrenceDate === targetDate);
+    if (override?.isCancelled || override?.status === 'CANCELLED') continue;
+
+    const offsetDays = diffDaysLocalDate(startLocalDate, targetDate);
+    const existingStart = override?.startAt
+      ? override.startAt
+      : new Date(item.startAt.getTime() + offsetDays * MS_PER_DAY);
+    const existingEnd = override?.endAt
+      ? override.endAt
+      : new Date(item.endAt.getTime() + offsetDays * MS_PER_DAY);
+
+    if (existingStart.getTime() < newEndMs && existingEnd.getTime() > newStartMs) {
+      const startLabel = formatHHmmInTimezone(existingStart, timezone);
+      const endLabel = formatHHmmInTimezone(existingEnd, timezone);
+      const itemTitle = override?.title ?? item.title;
+      const originLabel =
+        item.scope === 'SHARED'
+          ? item.user.id === params.userId
+            ? 'Casa'
+            : `Casa · criado por ${item.user.name}`
+          : 'Pessoal';
+
+      throw new AppError(
+        `Conflito de horário com "${itemTitle}" (${startLabel}–${endLabel} · ${originLabel}). Escolha outro horário.`,
+        409,
+        'TIME_CONFLICT',
+      );
+    }
+  }
+}
+
 export async function irisRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate);
 
@@ -180,9 +275,10 @@ export async function irisRoutes(app: FastifyInstance) {
     }
 
     const userId = request.user.sub;
+    const userHouseholdId = await getUserHouseholdId(userId);
     let householdId: string | null = null;
     if (parsed.data.scope === 'SHARED') {
-      householdId = await getUserHouseholdId(userId);
+      householdId = userHouseholdId;
       if (!householdId) {
         throw new AppError(
           'Crie ou entre em uma casa antes de criar itens compartilhados',
@@ -191,6 +287,14 @@ export async function irisRoutes(app: FastifyInstance) {
         );
       }
     }
+
+    await assertNoTimeConflict({
+      userId,
+      householdId: userHouseholdId,
+      startAt: new Date(parsed.data.startAt),
+      endAt: new Date(parsed.data.endAt),
+      allDay: parsed.data.allDay,
+    });
 
     const item = await prisma.irisCalendarItem.create({
       data: {
@@ -236,6 +340,19 @@ export async function irisRoutes(app: FastifyInstance) {
     if (!canAccess) throw new AppError('Sem permissão', 403, 'FORBIDDEN');
 
     const data = parsed.data;
+    const nextStartAt = data.startAt ? new Date(data.startAt) : existing.startAt;
+    const nextEndAt = data.endAt ? new Date(data.endAt) : existing.endAt;
+    const nextAllDay = data.allDay !== undefined ? data.allDay : existing.allDay;
+
+    await assertNoTimeConflict({
+      userId,
+      householdId,
+      startAt: nextStartAt,
+      endAt: nextEndAt,
+      allDay: nextAllDay,
+      excludeItemId: existing.id,
+    });
+
     const item = await prisma.irisCalendarItem.update({
       where: { id: existing.id },
       data: {
