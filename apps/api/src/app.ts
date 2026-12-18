@@ -20,6 +20,7 @@ import { expenseRoutes } from './modules/expenses/expenses.routes.js';
 import { receiptRoutes } from './modules/receipts/receipts.routes.js';
 import { productRoutes } from './modules/products/products.routes.js';
 import { shoppingListRoutes } from './modules/shopping-list/shopping-list.routes.js';
+import { irisRoutes } from './modules/iris/iris.routes.js';
 
 export function buildApp() {
   const app = Fastify({
@@ -91,6 +92,7 @@ export function buildApp() {
   app.register(receiptRoutes);
   app.register(productRoutes);
   app.register(shoppingListRoutes);
+  app.register(irisRoutes);
 
   return app;
 }

@@ -37,6 +37,7 @@ model User {
   passwordResetExpiresAt     DateTime? @map("password_reset_expires_at")
   passwordResetSentAt        DateTime? @map("password_reset_sent_at")
   passwordResetAttempts      Int       @default(0) @map("password_reset_attempts")
+  timezone                   String    @default("America/Sao_Paulo")
   createdAt                  DateTime  @default(now()) @map("created_at")
   updatedAt                  DateTime  @updatedAt @map("updated_at")
 
@@ -46,6 +47,10 @@ model User {
   createdReceipts      Receipt[]         @relation("CreatedReceiptByUser")
   addedShoppingItems   ShoppingItem[]    @relation("AddedShoppingItemByUser")
   checkedShoppingItems ShoppingItem[]    @relation("CheckedShoppingItemByUser")
+  irisCategories       IrisCategory[]
+  irisCalendarItems    IrisCalendarItem[]
+  irisRoutines         IrisRoutine[]
+  irisRoutineCheckins  IrisRoutineCheckin[]
 
   @@map("users")
 }
@@ -65,6 +70,9 @@ model Household {
   products       Product[]
   receipts       Receipt[]
   shoppingItems  ShoppingItem[]
+  irisCategories IrisCategory[]
+  irisCalendarItems IrisCalendarItem[]
+  irisRoutines   IrisRoutine[]
 
   @@map("households")
 }
@@ -247,4 +255,194 @@ model ShoppingItem {
 
   @@index([householdId, checked])
   @@map("shopping_items")
+}
+
+// ==========================================
+// MÓDULO ÍRIS — CALENDÁRIO, BLOCOS & ROTINAS
+// ==========================================
+
+enum IrisItemScope {
+  PERSONAL
+  SHARED
+}
+
+enum IrisCalendarItemKind {
+  TIME_BLOCK
+  EVENT
+  REMINDER
+}
+
+enum IrisCalendarItemStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+}
+
+enum IrisRecurrenceType {
+  NONE
+  DAILY
+  WEEKDAYS
+  WEEKLY
+  MONTHLY
+}
+
+enum IrisDayPeriod {
+  MORNING
+  AFTERNOON
+  EVENING
+  ANYTIME
+}
+
+enum IrisRoutineCompletionMode {
+  PER_USER
+  SHARED_ONCE
+}
+
+enum IrisCheckinStatus {
+  DONE
+  SKIPPED
+}
+
+enum IrisItemSource {
+  IRIS
+  HESTIA
+  APOLO
+  GOOGLE_CALENDAR
+  APPLE_CALENDAR
+  ICS_IMPORT
+}
+
+model IrisCategory {
+  id          String        @id @default(uuid()) @db.Uuid
+  scope       IrisItemScope @default(PERSONAL)
+  userId      String        @map("user_id") @db.Uuid
+  householdId String?       @map("household_id") @db.Uuid
+  name        String
+  color       String        @default("#0EA5E9")
+  icon        String        @default("calendar")
+  createdAt   DateTime      @default(now()) @map("created_at")
+
+  user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  household     Household?         @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  calendarItems IrisCalendarItem[]
+  routines      IrisRoutine[]
+
+  @@index([userId, scope])
+  @@index([householdId])
+  @@map("iris_categories")
+}
+
+model IrisCalendarItem {
+  id          String                 @id @default(uuid()) @db.Uuid
+  scope       IrisItemScope          @default(PERSONAL)
+  userId      String                 @map("user_id") @db.Uuid
+  householdId String?                @map("household_id") @db.Uuid
+  categoryId  String?                @map("category_id") @db.Uuid
+
+  kind        IrisCalendarItemKind   @default(TIME_BLOCK)
+  title       String
+  description String?
+  location    String?
+  status      IrisCalendarItemStatus @default(PENDING)
+
+  allDay    Boolean  @default(false) @map("all_day")
+  startAt   DateTime @map("start_at")
+  endAt     DateTime @map("end_at")
+  localDate String?  @map("local_date")
+
+  recurrenceType       IrisRecurrenceType @default(NONE) @map("recurrence_type")
+  recurrenceInterval   Int                @default(1) @map("recurrence_interval")
+  recurrenceDaysOfWeek Int[]              @default([]) @map("recurrence_days_of_week")
+  recurrenceDayOfMonth Int?               @map("recurrence_day_of_month")
+  recurrenceUntil      DateTime?          @map("recurrence_until")
+
+  reminderMinutesBefore Int? @map("reminder_minutes_before")
+
+  source           IrisItemSource @default(IRIS)
+  externalId       String?        @map("external_id")
+  externalMetadata Json?          @map("external_metadata")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user      User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  household Household?                 @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  category  IrisCategory?              @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  overrides IrisCalendarItemOverride[]
+
+  @@index([userId, startAt, endAt])
+  @@index([householdId, startAt, endAt])
+  @@index([source, externalId])
+  @@map("iris_calendar_items")
+}
+
+model IrisCalendarItemOverride {
+  id             String                  @id @default(uuid()) @db.Uuid
+  calendarItemId String                  @map("calendar_item_id") @db.Uuid
+  occurrenceDate String                  @map("occurrence_date")
+
+  title       String?
+  description String?
+  startAt     DateTime?               @map("start_at")
+  endAt       DateTime?               @map("end_at")
+  status      IrisCalendarItemStatus?
+  isCancelled Boolean                 @default(false) @map("is_cancelled")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  calendarItem IrisCalendarItem @relation(fields: [calendarItemId], references: [id], onDelete: Cascade)
+
+  @@unique([calendarItemId, occurrenceDate])
+  @@map("iris_calendar_item_overrides")
+}
+
+model IrisRoutine {
+  id          String                    @id @default(uuid()) @db.Uuid
+  scope       IrisItemScope             @default(PERSONAL)
+  userId      String                    @map("user_id") @db.Uuid
+  householdId String?                   @map("household_id") @db.Uuid
+  categoryId  String?                   @map("category_id") @db.Uuid
+
+  title           String
+  description     String?
+  period          IrisDayPeriod             @default(ANYTIME)
+  scheduledTime   String?                   @map("scheduled_time")
+  durationMinutes Int?                      @map("duration_minutes")
+  completionMode  IrisRoutineCompletionMode @default(PER_USER) @map("completion_mode")
+
+  recurrenceType       IrisRecurrenceType @default(DAILY) @map("recurrence_type")
+  recurrenceDaysOfWeek Int[]              @default([]) @map("recurrence_days_of_week")
+  recurrenceDayOfMonth Int?               @map("recurrence_day_of_month")
+
+  reminderMinutesBefore Int?     @map("reminder_minutes_before")
+  active                Boolean  @default(true)
+  sortOrder             Int      @default(0) @map("sort_order")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  household Household?           @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  category  IrisCategory?        @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  checkins  IrisRoutineCheckin[]
+
+  @@index([userId, active])
+  @@index([householdId, active])
+  @@map("iris_routines")
+}
+
+model IrisRoutineCheckin {
+  id          String            @id @default(uuid()) @db.Uuid
+  routineId   String            @map("routine_id") @db.Uuid
+  userId      String            @map("user_id") @db.Uuid
+  localDate   String            @map("local_date")
+  status      IrisCheckinStatus @default(DONE)
+  completedAt DateTime          @default(now()) @map("completed_at")
+
+  routine IrisRoutine @relation(fields: [routineId], references: [id], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([routineId, userId, localDate])
+  @@index([routineId, localDate])
+  @@map("iris_routine_checkins")
 }
