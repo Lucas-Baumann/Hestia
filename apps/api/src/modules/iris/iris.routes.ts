@@ -45,13 +45,18 @@ export async function irisRoutes(app: FastifyInstance) {
     const userId = request.user.sub;
     const householdId = await getUserHouseholdId(userId);
 
-    const personalCount = await prisma.irisCategory.count({
+    const existingPersonal = await prisma.irisCategory.findMany({
       where: { scope: 'PERSONAL', userId },
+      select: { name: true },
     });
+    const existingNames = new Set(existingPersonal.map((c) => c.name.toLowerCase()));
+    const missingPresets = DEFAULT_IRIS_CATEGORY_PRESETS.filter(
+      (preset) => !existingNames.has(preset.name.toLowerCase()),
+    );
 
-    if (personalCount === 0) {
+    if (missingPresets.length > 0) {
       await prisma.irisCategory.createMany({
-        data: DEFAULT_IRIS_CATEGORY_PRESETS.map((preset) => ({
+        data: missingPresets.map((preset) => ({
           scope: 'PERSONAL',
           userId,
           name: preset.name,
@@ -791,6 +796,10 @@ export async function irisRoutes(app: FastifyInstance) {
       scheduledTime: string | null;
       durationMinutes: number | null;
       completionMode: string;
+      recurrenceType: string;
+      recurrenceDaysOfWeek: number[];
+      recurrenceUntil: string | null;
+      reminderMinutesBefore: number | null;
       status: 'DONE' | 'SKIPPED' | null;
       category: typeof rawRoutines[number]['category'];
     }> = [];
@@ -848,6 +857,10 @@ export async function irisRoutes(app: FastifyInstance) {
           scheduledTime: routine.scheduledTime,
           durationMinutes: routine.durationMinutes,
           completionMode: routine.completionMode,
+          recurrenceType: routine.recurrenceType,
+          recurrenceDaysOfWeek: routine.recurrenceDaysOfWeek,
+          recurrenceUntil: routine.recurrenceUntil ? routine.recurrenceUntil.toISOString() : null,
+          reminderMinutesBefore: routine.reminderMinutesBefore,
           status: checkinStatus,
           category: routine.category,
         });
