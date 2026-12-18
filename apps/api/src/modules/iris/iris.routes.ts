@@ -394,6 +394,7 @@ export async function irisRoutes(app: FastifyInstance) {
         recurrenceType: parsed.data.recurrenceType,
         recurrenceDaysOfWeek: parsed.data.recurrenceDaysOfWeek,
         recurrenceDayOfMonth: parsed.data.recurrenceDayOfMonth ?? null,
+        recurrenceUntil: parsed.data.recurrenceUntil ? new Date(parsed.data.recurrenceUntil) : null,
         reminderMinutesBefore: parsed.data.reminderMinutesBefore ?? null,
         sortOrder: parsed.data.sortOrder,
       },
@@ -419,9 +420,15 @@ export async function irisRoutes(app: FastifyInstance) {
       (existing.scope === 'SHARED' && existing.householdId === householdId);
     if (!canAccess) throw new AppError('Sem permissão', 403, 'FORBIDDEN');
 
+    const rData = parsed.data;
     const routine = await prisma.irisRoutine.update({
       where: { id: existing.id },
-      data: parsed.data,
+      data: {
+        ...rData,
+        ...(rData.recurrenceUntil !== undefined
+          ? { recurrenceUntil: rData.recurrenceUntil ? new Date(rData.recurrenceUntil) : null }
+          : {}),
+      },
       include: { category: true },
     });
 
@@ -536,11 +543,15 @@ export async function irisRoutes(app: FastifyInstance) {
       }
 
       const startLocalDate = getTodayLocalDateInTimezone(timezone, routine.createdAt);
+      const untilLocalDate = routine.recurrenceUntil
+        ? getTodayLocalDateInTimezone(timezone, routine.recurrenceUntil)
+        : null;
       const streak = calculateRoutineStreak(
         {
           recurrenceType: routine.recurrenceType,
           recurrenceDaysOfWeek: routine.recurrenceDaysOfWeek,
           recurrenceDayOfMonth: routine.recurrenceDayOfMonth,
+          recurrenceUntilLocalDate: untilLocalDate,
         },
         startLocalDate,
         checkinsByDate,
@@ -611,7 +622,12 @@ export async function irisRoutes(app: FastifyInstance) {
 
     const dates = listLocalDatesBetween(from, to);
 
-    const [rawItems, rawRoutines] = await Promise.all([
+    const rangeStart = new Date(`${from}T00:00:00.000Z`);
+    rangeStart.setUTCDate(rangeStart.getUTCDate() - 1);
+    const rangeEnd = new Date(`${to}T23:59:59.999Z`);
+    rangeEnd.setUTCDate(rangeEnd.getUTCDate() + 1);
+
+    const [rawItems, rawRoutines, hestiaExpenses] = await Promise.all([
       prisma.irisCalendarItem.findMany({
         where: { OR: scopeWhere },
         include: { category: true, overrides: true },
@@ -624,6 +640,15 @@ export async function irisRoutes(app: FastifyInstance) {
         },
         orderBy: [{ period: 'asc' }, { sortOrder: 'asc' }],
       }),
+      householdId && scope !== 'PERSONAL'
+        ? prisma.expense.findMany({
+            where: {
+              householdId,
+              dueDate: { gte: rangeStart, lte: rangeEnd },
+            },
+            orderBy: { dueDate: 'asc' },
+          })
+        : Promise.resolve([]),
     ]);
 
     const expandedItems: Array<{
@@ -700,6 +725,49 @@ export async function irisRoutes(app: FastifyInstance) {
       }
     }
 
+    // Integração nativa Héstia → Íris: contas a pagar em Carmim (#DC2626)
+    for (const expense of hestiaExpenses) {
+      const dueLocalDate = getTodayLocalDateInTimezone(timezone, expense.dueDate);
+      if (dueLocalDate < from || dueLocalDate > to) continue;
+
+      const formattedAmount =
+        expense.amount != null
+          ? `R$ ${Number(expense.amount).toFixed(2).replace('.', ',')}`
+          : 'valor pendente';
+
+      expandedItems.push({
+        occurrenceId: `hestia-expense:${expense.id}`,
+        calendarItemId: expense.id,
+        occurrenceDate: dueLocalDate,
+        scope: 'SHARED',
+        kind: 'REMINDER',
+        title: `${expense.title} · ${formattedAmount}`,
+        description:
+          expense.status === 'PAID'
+            ? 'Conta paga no Héstia'
+            : 'Vencimento de conta no Héstia',
+        location: null,
+        status: expense.status === 'PAID' ? 'COMPLETED' : 'PENDING',
+        allDay: true,
+        startAt: expense.dueDate.toISOString(),
+        endAt: expense.dueDate.toISOString(),
+        recurrenceType: 'NONE',
+        reminderMinutesBefore: null,
+        source: 'HESTIA',
+        category: {
+          id: 'hestia-bill',
+          scope: 'SHARED',
+          userId,
+          householdId,
+          name: 'Héstia · Contas',
+          color: '#DC2626',
+          icon: 'receipt',
+          createdAt: expense.createdAt,
+        },
+        hasConflict: false,
+      });
+    }
+
     const conflictedIds = detectTimeConflicts(
       expandedItems.map((i) => ({
         id: i.occurrenceId,
@@ -740,6 +808,9 @@ export async function irisRoutes(app: FastifyInstance) {
 
     for (const routine of rawRoutines) {
       const startLocalDate = getTodayLocalDateInTimezone(timezone, routine.createdAt);
+      const untilLocalDate = routine.recurrenceUntil
+        ? getTodayLocalDateInTimezone(timezone, routine.recurrenceUntil)
+        : null;
 
       for (const date of dates) {
         const matches = matchesRecurrence(
@@ -747,6 +818,7 @@ export async function irisRoutes(app: FastifyInstance) {
             recurrenceType: routine.recurrenceType,
             recurrenceDaysOfWeek: routine.recurrenceDaysOfWeek,
             recurrenceDayOfMonth: routine.recurrenceDayOfMonth,
+            recurrenceUntilLocalDate: untilLocalDate,
           },
           startLocalDate,
           date,

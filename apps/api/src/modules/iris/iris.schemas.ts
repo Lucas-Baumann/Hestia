@@ -104,6 +104,7 @@ export const createIrisRoutineSchema = z.object({
   recurrenceType: irisRecurrenceSchema.exclude(['NONE']).default('DAILY'),
   recurrenceDaysOfWeek: z.array(z.number().int().min(0).max(6)).default([]),
   recurrenceDayOfMonth: z.number().int().min(1).max(31).nullable().optional(),
+  recurrenceUntil: z.string().datetime().nullable().optional(),
   reminderMinutesBefore: z.number().int().min(0).max(1440).nullable().optional(),
   sortOrder: z.number().int().min(0).default(0),
 });

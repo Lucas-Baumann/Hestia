@@ -414,6 +414,7 @@ model IrisRoutine {
   recurrenceType       IrisRecurrenceType @default(DAILY) @map("recurrence_type")
   recurrenceDaysOfWeek Int[]              @default([]) @map("recurrence_days_of_week")
   recurrenceDayOfMonth Int?               @map("recurrence_day_of_month")
+  recurrenceUntil      DateTime?          @map("recurrence_until")
 
   reminderMinutesBefore Int?     @map("reminder_minutes_before")
   active                Boolean  @default(true)
