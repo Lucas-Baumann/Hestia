@@ -686,6 +686,13 @@ export async function irisRoutes(app: FastifyInstance) {
         title: routine.title,
         scope: routine.scope,
         period: routine.period,
+        scheduledTime: routine.scheduledTime,
+        durationMinutes: routine.durationMinutes,
+        completionMode: routine.completionMode,
+        recurrenceType: routine.recurrenceType,
+        recurrenceDaysOfWeek: routine.recurrenceDaysOfWeek,
+        recurrenceUntil: routine.recurrenceUntil ? routine.recurrenceUntil.toISOString() : null,
+        reminderMinutesBefore: routine.reminderMinutesBefore,
         category: routine.category,
         todayStatus: checkinsByDate.get(todayLocalDate) ?? null,
         ...streak,
@@ -787,6 +794,8 @@ export async function irisRoutes(app: FastifyInstance) {
       startAt: string;
       endAt: string;
       recurrenceType: string;
+      recurrenceDaysOfWeek: number[];
+      recurrenceUntil: string | null;
       reminderMinutesBefore: number | null;
       source: string;
       category: typeof rawItems[number]['category'];
@@ -839,6 +848,8 @@ export async function irisRoutes(app: FastifyInstance) {
           startAt: startAt.toISOString(),
           endAt: endAt.toISOString(),
           recurrenceType: item.recurrenceType,
+          recurrenceDaysOfWeek: item.recurrenceDaysOfWeek,
+          recurrenceUntil: item.recurrenceUntil ? item.recurrenceUntil.toISOString() : null,
           reminderMinutesBefore: item.reminderMinutesBefore,
           source: item.source,
           category: item.category,
@@ -874,6 +885,8 @@ export async function irisRoutes(app: FastifyInstance) {
         startAt: expense.dueDate.toISOString(),
         endAt: expense.dueDate.toISOString(),
         recurrenceType: 'NONE',
+        recurrenceDaysOfWeek: [],
+        recurrenceUntil: null,
         reminderMinutesBefore: null,
         source: 'HESTIA',
         category: {
